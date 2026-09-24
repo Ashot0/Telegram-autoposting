@@ -51,6 +51,11 @@ function togglePause() {
 	return state.isPaused;
 }
 
+function setPaused(paused) {
+	state.isPaused = paused;
+	return state.isPaused;
+}
+
 function registerPauseHandlers(bot) {
 	bot.action('toggle_pause', async (ctx) => {
 		if (ctx.chat.id !== ADMIN_ID) {
@@ -69,6 +74,7 @@ module.exports = {
 	getPauseKeyboard,
 	sendPauseKeyboard,
 	togglePause,
+	setPaused,
 	registerPauseHandlers,
 	getIsPaused,
 };

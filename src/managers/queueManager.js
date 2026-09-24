@@ -109,7 +109,7 @@ class QueueManager {
 	async sendMessageFromQueue(bot, ADMIN_ID, sendMediaGroup, sendMessage) {
 		if (getIsPaused()) {
 			console.log('[PAUSE] Рассылка приостановлена');
-			return;
+			return { status: 'paused' };
 		}
 
 		const staleProcessingDate = new Date(Date.now() - 15 * 60 * 1000);
@@ -132,7 +132,7 @@ class QueueManager {
 			},
 			{ sort: { createdAt: 1 }, new: true }
 		);
-		if (!task) return;
+		if (!task) return { status: 'empty' };
 		const markTaskSent = () =>
 			QueueTask.updateOne(
 				{ _id: task._id, status: 'processing' },
@@ -177,6 +177,7 @@ class QueueManager {
 				ADMIN_ID,
 				`✅ Сообщение переслано! В очереди ${await QueueTask.countDocuments({ status: { $ne: 'sent' } })}`
 			);
+			return { status: 'sent' };
 		} catch (error) {
 			await QueueTask.updateOne(
 				{ _id: task._id, status: 'processing' },
@@ -187,6 +188,7 @@ class QueueManager {
 			);
 			console.error(`[ERROR] Отправка: ${error.message}`);
 			sendReply(ADMIN_ID, `❌ Ошибка: ${error.message}`);
+			return { status: 'error', message: error.message };
 		}
 	}
 

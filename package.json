@@ -2,10 +2,12 @@
 	"name": "telegram-autoposting",
 	"version": "1.0.0",
 	"description": "",
-	"main": "index.js",
+	"main": "desktop/main.js",
 	"scripts": {
 		"test": "echo \"Error: no test specified\" && exit 1",
-		"start": "node --trace-deprecation src/bot.js"
+		"start": "node --trace-deprecation src/bot.js",
+		"desktop": "electron .",
+		"build:desktop": "electron-builder --win nsis"
 	},
 	"keywords": [],
 	"author": "",
@@ -20,5 +22,25 @@
 		"node-schedule": "^2.1.1",
 		"punycode": "^2.3.1",
 		"telegraf": "^4.16.3"
+	},
+	"build": {
+		"appId": "com.autopost.control.desktop",
+		"productName": "Autopost Control",
+		"directories": {
+			"app": "desktop",
+			"output": "release/desktop"
+		},
+		"files": ["**/*", "!node_modules/**"],
+		"win": {
+			"target": "nsis",
+			"icon": "desktop/icon.ico"
+		},
+		"nsis": {
+			"oneClick": false
+		}
+	},
+	"devDependencies": {
+		"electron": "^44.4.5",
+		"electron-builder": "26.15.3"
 	}
 }

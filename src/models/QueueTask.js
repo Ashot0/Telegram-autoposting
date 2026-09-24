@@ -23,6 +23,10 @@ const mediaSchema = new mongoose.Schema({
 			return this.type !== 'text'; // Для текста поле media не требуется
 		},
 	},
+	thumbnail: { type: String },
+	fileName: { type: String },
+	fileSize: { type: Number },
+	duration: { type: Number },
 	messageId: { type: Number, required: true },
 	text: { type: String },
 	entities: { type: mongoose.Schema.Types.Mixed },

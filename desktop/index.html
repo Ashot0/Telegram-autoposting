@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'">
+	<title>Autopost · Панель управления</title>
+	<link rel="stylesheet" href="styles.css">
+	<script defer src="renderer.js"></script>
+</head>
+<body>
+	<div class="app-shell">
+		<aside class="sidebar" aria-label="Навигация">
+			<div class="brand"><span class="brand-mark">A<span>•</span></span><div><strong>AUTOPOST</strong><small>CONTROL STUDIO</small></div></div>
+			<div class="nav-caption">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+			<nav id="nav">
+				<button type="button" data-page="overview" class="nav-item active"><span class="nav-icon">◫</span>Обзор</button>
+				<button type="button" data-page="queue" class="nav-item"><span class="nav-icon">☰</span>Очередь <span id="nav-queue-count" class="nav-count">—</span></button>
+				<button type="button" data-page="database" class="nav-item"><span class="nav-icon">▤</span>База данных</button>
+				<button type="button" data-page="logs" class="nav-item"><span class="nav-icon">≡</span>Логи</button>
+				<button type="button" data-page="performance" class="nav-item"><span class="nav-icon">◷</span>Производительность</button>
+			</nav>
+			<div class="sidebar-bottom">
+				<div class="sidebar-server"><span id="sidebar-dot" class="signal"></span><div><strong id="sidebar-connection">Нет подключения</strong><small id="sidebar-address">Укажите сервер в настройках</small></div></div>
+				<button type="button" data-page="settings" class="nav-item settings-link"><span class="nav-icon">⚙</span>Подключение</button>
+			</div>
+		</aside>
+
+		<div class="workspace">
+			<header class="topbar"><div class="breadcrumbs"><span>AUTOPOST</span><span>/</span><strong id="page-crumb">Обзор</strong></div><div class="top-actions"><span id="last-updated">Данные ещё не загружены</span><button id="refresh-button" type="button" class="icon-button" title="Обновить данные" aria-label="Обновить данные">↻</button><span id="connection-pill" class="connection-pill">Не подключено</span></div></header>
+			<main>
+				<div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+				<section id="connect-gate" class="connect-gate" hidden>
+					<div class="gate-symbol">↗</div><div class="eyebrow">ВАШ БОТ ВСЕГДА ПОД РУКОЙ</div><h1>Подключите сервер</h1><p>Введите адрес вашего бота и токен управления. После подключения здесь появятся состояние публикаций, очередь, база данных и логи.</p>
+					<form id="connect-form" class="connect-form"><label for="address">Адрес сервера</label><input id="address" type="url" placeholder="https://bot.example.com" required autocomplete="url" spellcheck="false"><label for="token">Токен доступа</label><input id="token" type="password" placeholder="CONTROL_API_TOKEN" required autocomplete="off"><div class="form-footer"><span>Для удалённого доступа требуется HTTPS</span><button id="connect-button" type="submit" class="button primary">Подключиться <span>↗</span></button></div></form>
+				</section>
+
+				<div id="connected-content" hidden>
+					<section class="page active" data-view="overview">
+						<div class="page-heading"><div><div class="eyebrow">ЦЕНТР УПРАВЛЕНИЯ</div><h1>Обзор системы</h1><p>Состояние бота и публикаций в реальном времени.</p></div><span class="page-date" id="overview-date">—</span></div>
+						<div class="hero"><div class="hero-copy"><span class="hero-label"><span id="hero-dot" class="signal"></span> СОСТОЯНИЕ БОТА</span><h2 id="hero-title">Загружаем состояние…</h2><p id="hero-subtitle">Подключение к серверу</p><div class="hero-actions"><button id="pause-button" type="button" class="button primary">Пауза</button><button id="send-button" type="button" class="button light">Отправить следующий пост <span>↗</span></button></div></div><div class="hero-visual" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit-core">↗</div></div></div>
+						<div class="stat-grid"><article class="stat-card"><span>В ОЧЕРЕДИ</span><strong id="overview-queue">—</strong><small>постов ждут отправки</small></article><article class="stat-card"><span>СЛЕДУЮЩАЯ ОТПРАВКА</span><strong id="overview-next">—</strong><small>по расписанию бота</small></article><article class="stat-card"><span>БАЗА ДАННЫХ</span><strong id="overview-db">—</strong><small>подключение MongoDB</small></article><article class="stat-card"><span>ОТЛОЖЕНО</span><strong id="overview-scheduled">—</strong><small>запланированных сообщений</small></article></div>
+						<div class="two-column"><section class="panel"><div class="panel-head"><div><div class="eyebrow">ПУБЛИКАЦИИ</div><h2>Следующие в очереди</h2></div><button type="button" data-page="queue" class="text-link">Вся очередь →</button></div><div id="overview-queue-list" class="item-list"></div></section><section class="panel"><div class="panel-head"><div><div class="eyebrow">АКТИВНОСТЬ</div><h2>Последние события</h2></div><button type="button" data-page="logs" class="text-link">Все логи →</button></div><div id="overview-log-list" class="item-list"></div></section></div>
+					</section>
+
+					<section class="page" data-view="queue" hidden><div class="page-heading"><div><div class="eyebrow">ПУБЛИКАЦИИ</div><h1>Очередь постов</h1><p>Первые 100 записей по времени добавления.</p></div><span id="queue-total" class="heading-count">—</span></div><div class="panel"><div class="toolbar"><input id="queue-search" type="search" placeholder="Поиск по тексту или типу медиа" aria-label="Поиск в очереди"><select id="queue-filter" aria-label="Статус"><option value="all">Все статусы</option><option value="pending">Ожидают</option><option value="processing">Обрабатываются</option></select></div><div id="queue-list" class="item-list full-list"></div></div></section>
+
+					<section class="page" data-view="database" hidden><div class="page-heading"><div><div class="eyebrow">MONGODB</div><h1>База данных</h1><p>Сводка по очереди и отложенным сообщениям.</p></div><span id="db-status-pill" class="connection-pill">—</span></div><div class="stat-grid"><article class="stat-card"><span>ОЖИДАЮТ</span><strong id="db-pending">—</strong><small>в очереди</small></article><article class="stat-card"><span>ОБРАБАТЫВАЮТСЯ</span><strong id="db-processing">—</strong><small>активные задачи</small></article><article class="stat-card"><span>ОТЛОЖЕНЫ</span><strong id="db-scheduled">—</strong><small>по дате отправки</small></article><article class="stat-card alert-card"><span>С ОШИБКОЙ</span><strong id="db-failed">—</strong><small>отложенные отправки</small></article></div><div class="panel"><div class="panel-head"><div><div class="eyebrow">КОЛЛЕКЦИЯ</div><h2>Отложенные сообщения</h2></div><span class="muted">До 100 записей</span></div><div id="scheduled-list" class="item-list full-list"></div></div></section>
+
+					<section class="page" data-view="logs" hidden><div class="page-heading"><div><div class="eyebrow">ДИАГНОСТИКА</div><h1>Логи процесса</h1><p>События текущего запуска бота. Новые записи появляются автоматически.</p></div><span id="log-total" class="heading-count">0 записей</span></div><div class="panel"><div class="toolbar"><input id="log-search" type="search" placeholder="Поиск по сообщениям" aria-label="Поиск в логах"><select id="log-filter" aria-label="Уровень"><option value="all">Все уровни</option><option value="error">Ошибки</option><option value="warn">Предупреждения</option><option value="info">Информация</option><option value="log">Прочее</option></select><label class="check-label"><input id="log-autoscroll" type="checkbox" checked> Автопрокрутка</label></div><div id="logs" class="log-stream"></div></div></section>
+
+					<section class="page" data-view="performance" hidden><div class="page-heading"><div><div class="eyebrow">ДИАГНОСТИКА</div><h1>Производительность</h1><p>Текущая нагрузка процесса бота на сервере.</p></div></div><div class="metric-grid"><article class="metric-card"><span>CPU</span><strong id="cpu">—</strong><small>использование с прошлого замера</small></article><article class="metric-card"><span>ПАМЯТЬ RSS</span><strong id="rss">—</strong><small>весь процесс</small></article><article class="metric-card"><span>КУЧА JS</span><strong id="heap">—</strong><small>использовано / выделено</small></article><article class="metric-card"><span>ЦИКЛ СОБЫТИЙ P95</span><strong id="loop">—</strong><small>задержка за интервал</small></article><article class="metric-card"><span>ВРЕМЯ РАБОТЫ</span><strong id="uptime">—</strong><small>с последнего запуска</small></article></div><div class="panel profile-panel"><div><div class="eyebrow">ГЛУБОКИЙ АНАЛИЗ</div><h2>CPU-профиль</h2><p>Запись длится 10 секунд. Готовый файл можно открыть в DevTools для анализа медленных функций.</p><span id="profile-result" class="muted">Профиль ещё не записан</span></div><button id="profile-button" type="button" class="button primary">Записать профиль</button></div></section>
+
+					<section class="page" data-view="settings" hidden><div class="page-heading"><div><div class="eyebrow">ДОСТУП</div><h1>Подключение</h1><p>Адрес сервера и токен управления.</p></div></div><div class="panel settings-panel"><div class="settings-icon">⌁</div><h2 id="settings-server">Сервер подключён</h2><p>Токен сохранён в защищённом хранилище компьютера. При следующем запуске подключение восстановится автоматически. Кнопка ниже удалит сохранённые данные.</p><button id="disconnect-button" type="button" class="button outline">Отключиться</button></div></section>
+				</div>
+			</main>
+		</div>
+	</div>
+	<div id="confirm-dialog" class="dialog-backdrop" hidden><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="dialog-icon">!</div><h2 id="dialog-title">Подтвердите действие</h2><p id="dialog-description"></p><div class="dialog-actions"><button id="dialog-cancel" type="button" class="button outline">Отмена</button><button id="dialog-confirm" type="button" class="button primary">Подтвердить</button></div></div></div>
+</body>
+</html>

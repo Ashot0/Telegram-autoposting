@@ -9,6 +9,7 @@ module.exports = {
 	SEND_COOLDOWN: process.env.SEND_COOLDOWN || 600000,
 	TIME_ZONE: Number(process.env.TIME_ZONE) || +2,
 	PORT: process.env.PORT || 10000,
+	CONTROL_API_TOKEN: process.env.CONTROL_API_TOKEN,
 	MONGODB_URI: process.env.MONGODB_URI,
 	MONGODB_COLLECTION: process.env.MONGODB_COLLECTION,
 	MONGODB_LOG_COLLECTION: process.env.MONGODB_LOG_COLLECTION,

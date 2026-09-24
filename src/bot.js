@@ -2,6 +2,7 @@ const { Telegraf } = require('telegraf');
 const schedule = require('node-schedule');
 
 const { startServer } = require('./server/server');
+const { captureConsole } = require('./server/logBuffer');
 
 const { restoreScheduledMessages } = require('./utils/scheduler');
 const { scheduleMessage } = require('./utils/scheduler');
@@ -27,6 +28,7 @@ const {
 
 const { BOT_TOKEN, ADMIN_ID, SEND_TIMER, SEND_COOLDOWN } = require('./config');
 
+captureConsole();
 const bot = new Telegraf(BOT_TOKEN);
 const queueManager = new QueueManager();
 
@@ -34,18 +36,27 @@ const queueManager = new QueueManager();
 setupCleanup(schedule, bot, ADMIN_ID);
 registerPauseHandlers(bot);
 
-// Инициализация отправки из очереди
-schedule.scheduleJob(SEND_TIMER, async () => {
-	await queueManager.sendMessageFromQueue(
+const sendNext = () =>
+	queueManager.sendMessageFromQueue(
 		bot,
 		ADMIN_ID,
 		sendMediaGroup,
 		sendMessage
 	);
+
+// Инициализация отправки из очереди
+const sendJob = schedule.scheduleJob(SEND_TIMER, async () => {
+	await sendNext();
 });
 
 // Запуск сервера
-startServer();
+let botReady = false;
+startServer({
+	bot,
+	sendNext,
+	getBotReady: () => botReady,
+	getNextRun: () => sendJob?.nextInvocation()?.toISOString() || null,
+});
 
 // Отслеживание сообщений
 setupMessageHandlers(bot, queueManager);
@@ -60,5 +71,6 @@ restoreScheduledMessages(bot);
 
 bot.telegram.sendMessage(ADMIN_ID, '🤖 Бот запущен!');
 bot.launch().then(async () => {
+	botReady = true;
 	await sendPauseKeyboard(bot, ADMIN_ID);
 });

@@ -1,0 +1,7 @@
+{
+  "name": "autopost-control-desktop",
+  "version": "1.0.0",
+  "description": "Remote control for Telegram Autoposting Bot",
+  "main": "main.js",
+  "license": "ISC"
+}

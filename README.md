@@ -33,19 +33,21 @@ This Telegram bot allows administrators to send media messages directly to a Tel
 
 3. Install the dependencies:
    ```bash
-   npm install
+   npm ci --omit=dev
    ```
 
-4. Create a `config.js` file in the root of the project and add your bot’s settings:
-   ```js
-   module.exports = {
-     BOT_TOKEN: 'YOUR_BOT_TOKEN',
-     CHANNEL_ID: 'YOUR_CHANNEL_ID',
-     ADMIN_ID: 'YOUR_ADMIN_ID',
-   };
+4. Create a `.env` file in the project root with your bot and database settings:
+   ```dotenv
+   BOT_TOKEN=YOUR_BOT_TOKEN
+   CHANNEL_ID=YOUR_CHANNEL_ID
+   ADMIN_ID=YOUR_ADMIN_ID
+   MONGODB_URI=YOUR_MONGODB_URI
+   MONGODB_COLLECTION=YOUR_QUEUE_COLLECTION
+   MONGODB_LOG_COLLECTION=YOUR_LOG_COLLECTION
+   MONGODB_SCHEDULED_MESSAGE_COLLECTION=YOUR_SCHEDULED_COLLECTION
    ```
 
-   Replace `YOUR_BOT_TOKEN`, `YOUR_CHANNEL_ID`, and `YOUR_ADMIN_ID` with actual values.
+   Replace placeholders with your actual values.
 
 5. Start the bot and the server:
    ```bash
@@ -56,12 +58,45 @@ This Telegram bot allows administrators to send media messages directly to a Tel
 
 ## Monitoring the Bot
 
-The bot includes a simple monitoring server to track its operation. By default, it runs on port `3000`. You can access the server’s status by visiting:
+The bot includes a simple monitoring server. By default, it runs on port `10000`. You can access its public check by visiting:
 ```
-http://localhost:3000/bot/
+http://localhost:10000/bot/
 ```
 
-This will show you if the bot is running and whether it has encountered any issues.
+This returns a basic response when the server is running. Detailed status is available in the desktop app.
+
+## Remote desktop control
+
+The bot stays on the server. The Electron app connects to its existing Express server; it does not start a second bot process.
+
+1. On the server, set `CONTROL_API_TOKEN` in `.env` to a long random secret (for example, generate one with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`). Keep the existing bot and MongoDB settings there too.
+2. Start the bot with `npm start`. The control API is available at `/api/control` only when `CONTROL_API_TOKEN` is set.
+3. Expose the server through HTTPS (for example, with a reverse proxy). Do not send the control token over plain HTTP on the internet.
+4. On your computer, install dependencies with `npm install` and run `npm run desktop`. Enter the server origin, such as `https://bot.example.com`, and the same token once. The desktop app encrypts and saves the connection with the operating system's secure storage, restores it on launch, and removes it when you disconnect. A temporary server outage does not erase the saved connection.
+
+The app shows bot and MongoDB status, the queue, scheduled records, process CPU/memory/event-loop metrics, and recent process logs. It can pause or resume automatic queue posting, send the next queued item, and remove a pending queue item. The CPU profile button records ten seconds and saves a `.cpuprofile` file locally for inspection in Chromium DevTools. Data refreshes every five seconds. Pause state is in memory and resets on bot restart.
+
+Queue entries show image previews and Telegram thumbnails for videos and other media, plus file names when available. Preview requests use the protected control API; the Telegram bot token stays on the server. Existing queued videos without saved thumbnails show a media placeholder until they are sent; new entries save thumbnails when Telegram provides them.
+
+The logs are a rolling in-memory buffer of the last 500 `console` entries from the current process; the app requests up to 100 at a time. The database view shows counts and up to 100 queue and scheduled records, not arbitrary MongoDB collections. Scheduled messages are displayed for monitoring; they are managed through Telegram. If MongoDB is disconnected, database-dependent views may report an error until it reconnects.
+
+### Build the Windows desktop installer
+
+On Windows, run `npm ci` and then `npm run build:desktop` from the repository root. The NSIS installer is written to `release/desktop/`. It contains only the desktop control app; run the bot separately on the server. The installer is unsigned, so Windows may show a publisher warning until it is code signed.
+
+## Mobile app (Android and iOS)
+
+The separate Expo app is in `mobile/`. It uses the same HTTPS control API and supports status, pause/resume, immediate sending, queue deletion, MongoDB monitoring, logs, metrics, and sharing a 10-second CPU profile. It refreshes while the app is active and supports pull-to-refresh. The token is stored in the device's secure storage and removed on disconnect.
+
+```bash
+cd mobile
+npm ci
+npx expo start
+```
+
+Open the project in Expo Go on your phone, or build an installable app with Expo EAS. Set `CONTROL_API_TOKEN` on the bot server first, then enter its HTTPS origin and token in the mobile app. A physical phone needs an address reachable from the phone; `localhost` points to the phone itself.
+
+For installable Android and iOS builds, run `npm ci` in `mobile/`, sign in with `npx eas login`, then use `npm run build:android` (APK) or `npm run build:ios` (IPA for registered devices). EAS links the project to your Expo account on the first build and provides an artifact download link. iOS device builds require an Apple Developer account and device registration. Use `npm run build:android:store` (AAB) or `npm run build:ios:store` for store builds. Change the Android package name and iOS bundle identifier in `mobile/app.json` before publishing if `com.autopost.control` is not your desired permanent app ID. No APK or IPA is committed to this repository.
 
 ## How It Works
 
