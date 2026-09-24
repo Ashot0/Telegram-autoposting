@@ -11,7 +11,7 @@ function validateUrl(value) {
 	const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
 	if ((url.protocol !== 'https:' && !(local && url.protocol === 'http:')) ||
 		url.username || url.password || url.search || url.hash || url.pathname !== '/') {
-		throw new Error('Укажите HTTPS-адрес сервера без пути. HTTP допустим только для localhost.');
+		throw new Error('Укажите HTTPS-адрес сервера без пути /api/control/status. HTTP допустим только для localhost.');
 	}
 	return url.origin;
 }
@@ -27,7 +27,15 @@ async function request(baseUrl, token, method, endpoint, body, timeout = 10000) 
 		redirect: 'error',
 		signal: AbortSignal.timeout(timeout),
 	});
-	const data = await response.json();
+	let data;
+	try {
+		data = JSON.parse(await response.text());
+	} catch {
+		if (response.status === 404) {
+			throw new Error('На сервере нет API управления (/api/control/status, HTTP 404). Разверните версию бота с API и задайте CONTROL_API_TOKEN на сервере.');
+		}
+		throw new Error(`Сервер вернул HTTP ${response.status} вместо JSON на /api/control${endpoint}. Проверьте адрес сервера и его настройки.`);
+	}
 	if (!response.ok) throw new Error(data.error || `Ошибка HTTP ${response.status}`);
 	return data;
 }
