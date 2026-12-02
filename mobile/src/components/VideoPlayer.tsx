@@ -1,8 +1,9 @@
-'use dom';
+import { WebView } from '@expo/dom-webview';
+import type { StyleProp, ViewStyle } from 'react-native';
 
-import type { DOMProps } from 'expo/dom';
-
-export default function VideoPlayer({ uri, onError }: { uri: string; onError: () => Promise<void>; dom?: DOMProps }) {
-  return <video src={uri} controls playsInline aria-label="Просмотр видео" onError={() => { void onError(); }}
-    style={{ position: 'fixed', inset: 0, display: 'block', width: '100%', height: '100%', background: '#101A16', objectFit: 'contain' }} />;
+export default function VideoPlayer({ uri, onError, style }: { uri: string; onError: () => Promise<void>; style?: StyleProp<ViewStyle> }) {
+  return <WebView source={{ uri }} style={style} containerStyle={style} scrollEnabled={false} allowsInlineMediaPlayback
+    useExpoModulesBridge={false} mediaPlaybackRequiresUserAction
+    onMessage={(event) => { if (event.nativeEvent.data === 'video-error') void onError(); }}
+    onRenderProcessGone={() => { void onError(); }} onContentProcessDidTerminate={() => { void onError(); }} />;
 }

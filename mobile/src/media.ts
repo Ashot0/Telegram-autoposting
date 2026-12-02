@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
+import { videoDocument } from './videoDocument';
 
 export async function prepareMedia(uri: string, token: string, isVideo: boolean, signal: AbortSignal) {
   const response = await fetch(uri, { headers: { Authorization: `Bearer ${token}` }, redirect: 'error', signal });
@@ -20,10 +21,17 @@ export async function prepareMedia(uri: string, token: string, isVideo: boolean,
   }
   const extension = isVideo ? 'mp4' : type.split('/')[1];
   const file = new File(Paths.cache, `autopost-${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`);
+  let player: File | undefined;
   file.create();
   try {
     file.write(bytes);
-    return { uri: isVideo ? `data:video/mp4;base64,${await file.base64()}` : file.uri,
-      dispose: () => { if (file.exists) file.delete(); } };
-  } catch (error) { if (file.exists) file.delete(); throw error; }
+    if (isVideo) {
+      player = new File(Paths.cache, `autopost-${Date.now()}-${Math.random().toString(36).slice(2)}.html`);
+      player.create();
+      player.write(videoDocument(await file.base64()));
+      file.delete();
+    }
+    return { uri: player?.uri || file.uri,
+      dispose: () => { if (file.exists) file.delete(); if (player?.exists) player.delete(); } };
+  } catch (error) { if (file.exists) file.delete(); if (player?.exists) player.delete(); throw error; }
 }

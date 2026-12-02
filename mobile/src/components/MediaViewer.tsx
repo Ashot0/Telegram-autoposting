@@ -30,7 +30,7 @@ export function MediaViewer({ uri, token, isVideo, title, onClose }: {
     <View style={[styles.screen, { paddingTop: insets.top + 10, paddingBottom: insets.bottom }]}>
       <View style={styles.header}><Text style={styles.title} numberOfLines={1}>{title}</Text><Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Закрыть просмотр медиа" style={styles.close}><Text style={styles.closeText}>Закрыть</Text></Pressable></View>
       {error ? <Text style={styles.error}>{error}</Text> : source ? isVideo
-        ? <VideoPlayer uri={source} dom={{ style: styles.media, scrollEnabled: false, allowsInlineMediaPlayback: true }} onError={async () => setError('Не удалось воспроизвести видео.')} />
+        ? <VideoPlayer uri={source} style={styles.media} onError={async () => setError('Не удалось воспроизвести видео.')} />
         : <View style={styles.media}><Image source={{ uri: source }} style={styles.media} resizeMode="contain" onLoadEnd={() => setLoading(false)} onError={() => setError('Не удалось открыть фото.')} />{loading ? <ActivityIndicator style={styles.spinner} color={colors.accent} /> : null}</View>
         : <ActivityIndicator color={colors.accent} />}
     </View>

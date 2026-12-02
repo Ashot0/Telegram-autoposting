@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const prebuildFingerprint = require('./prebuild-fingerprint');
 
 const root = path.resolve(__dirname, '..');
 if (process.platform === 'win32' && !process.env.AUTOPOST_MAPPED_BUILD) {
@@ -88,8 +89,9 @@ function run(command, args, cwd, shell = false) {
 
 const gradlew = process.platform === 'win32' ? 'gradlew.bat' : 'gradlew';
 const shortPathMarker = path.join(android, '.autopost-short-path');
+const fingerprint = prebuildFingerprint(root);
 if (!fs.existsSync(path.join(android, gradlew)) ||
-	(process.platform === 'win32' && (!fs.existsSync(shortPathMarker) || fs.readFileSync(shortPathMarker, 'utf8') !== '2'))) {
+	!fs.existsSync(shortPathMarker) || fs.readFileSync(shortPathMarker, 'utf8') !== fingerprint) {
 	const packageFile = path.join(root, 'package.json');
 	const packageBefore = fs.readFileSync(packageFile, 'utf8');
 	run(process.execPath, [expoCli, 'prebuild', '--platform', 'android', '--no-install'], root);
@@ -98,7 +100,7 @@ if (!fs.existsSync(path.join(android, gradlew)) ||
 	packageAfter.scripts.android = original.scripts.android;
 	packageAfter.scripts.ios = original.scripts.ios;
 	if (JSON.stringify(packageAfter) === JSON.stringify(original)) fs.writeFileSync(packageFile, packageBefore);
-	if (process.platform === 'win32') fs.writeFileSync(shortPathMarker, '2');
+	fs.writeFileSync(shortPathMarker, fingerprint);
 }
 run(process.platform === 'win32' ? gradlew : `./${gradlew}`, [':app:assembleRelease'], android, process.platform === 'win32');
 

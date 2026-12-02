@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo/dom-webview": "~57.0.1",
     "@expo/vector-icons": "^15.0.2",
     "expo": "~57.0.25",
     "expo-constants": "~57.0.19",
@@ -35,7 +36,8 @@
     "build:ios": "eas build --platform ios --profile preview",
     "build:android:store": "eas build --platform android --profile production",
     "build:ios:store": "eas build --platform ios --profile production",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "generate:icons": "node scripts/generate-icons.js"
   },
   "private": true
 }

@@ -183,6 +183,7 @@ ipcMain.handle('control:call', async (_event, action, value) => {
 
 function createWindow() {
 	const window = new BrowserWindow({
+		icon: path.join(__dirname, 'icon.ico'),
 		width: 1280,
 		height: 850,
 		minWidth: 850,
