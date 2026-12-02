@@ -1,6 +1,5 @@
 const schedule = require('node-schedule');
-const moment = require('moment-timezone'); // Изменено на moment-timezone
-const { CHANNEL_ID, ADMIN_ID } = require('../config'); // TIME_ZONE больше не нужен
+const moment = require('moment-timezone');
 const {
 	sendMediaGroup,
 	sendMessage,
@@ -38,7 +37,7 @@ function removeScheduleMarker(content, entities, match) {
 	};
 }
 
-async function scheduleMessage(message, match, bot) {
+async function scheduleMessage(message, match, bot, media) {
 	const [_, day, month, year, hour, minute] = match;
 	const isText = typeof message.text === 'string';
 	const originalContent = message.caption || message.text || '';
@@ -49,18 +48,24 @@ async function scheduleMessage(message, match, bot) {
 	const kievDate = moment.tz(
 		`${year}-${month}-${day} ${hour}:${minute}`,
 		'YYYY-MM-DD HH:mm',
+		true,
 		'Europe/Kiev'
 	);
 
 	// Проверяем, что дата в будущем (по Киеву)
-	if (kievDate.isBefore(moment().tz('Europe/Kiev'))) {
-		await sendReply(message, '❌ Указанная дата уже прошла');
+	if (!kievDate.isValid()) {
+		await sendReply(message, '❌ Некоректна дата або час. Формат: ДД-ММ-РРРР ГГ:ХХ.');
+		return;
+	}
+	if (!kievDate.isAfter(moment())) {
+		await sendReply(message, '❌ Зазначена дата вже минула.');
 		return;
 	}
 
 	// Сохраняем сообщение в базу данных (в UTC)
 	const scheduledMessage = new ScheduledMessage({
 		sendDate: kievDate.toDate(), // сохраняем как Date (UTC)
+		mediaGroupId: media ? message.media_group_id : undefined,
 		messageData: {
 			chatId: message.chat.id,
 			messageId: message.message_id,
@@ -69,55 +74,74 @@ async function scheduleMessage(message, match, bot) {
 			isText,
 			showCaptionAboveMedia: message.show_caption_above_media,
 			hasMediaSpoiler: message.has_media_spoiler,
+			media: media?.map((item) => item.messageId === message.message_id
+				? { ...item, caption: processed.content, caption_entities: processed.entities }
+				: { ...item }).sort((first, second) => first.messageId - second.messageId),
 		},
 	});
 
 	await scheduledMessage.save();
 
-	await sendReply(
-		message,
-		`⏳ Отправка сообщения в ${kievDate.format(
-			'YYYY-MM-DD HH:mm (Europe/Kiev)'
-		)}`
-	);
-
-	const job = schedule.scheduleJob(kievDate.toDate(), async () => {
-		try {
-			if (scheduledMessage.messageData.isText) {
-				await sendTextMessage(
-					scheduledMessage.messageData.content,
-					scheduledMessage.messageData.entities
-				);
-			} else {
-				await sendMessage(
-					scheduledMessage.messageData.chatId,
-					scheduledMessage.messageData.messageId,
-					scheduledMessage.messageData.content,
-					scheduledMessage.messageData.entities,
-					scheduledMessage.messageData.showCaptionAboveMedia,
-					scheduledMessage.messageData.hasMediaSpoiler
-				);
-			}
-
-			await bot.telegram.deleteMessage(message.chat.id, message.message_id);
-			await ScheduledMessage.deleteOne({ _id: scheduledMessage._id });
-		} catch (error) {
-			console.error(`Ошибка при отправке: ${error.message}`);
-			scheduledMessage.status = 'failed';
-			await scheduledMessage.save();
-			await sendReply(message, `❌ Ошибка: ${error.message}`);
-		}
-	});
+	const job = schedule.scheduleJob(kievDate.toDate(), () =>
+		sendScheduledMessage(scheduledMessage, bot));
 
 	if (!job) {
 		console.error('Не удалось создать задание планировщика');
 		await ScheduledMessage.deleteOne({ _id: scheduledMessage._id });
-		await sendReply(message, '❌ Ошибка при создании задания');
+		await sendReply(message, '❌ Не вдалося створити завдання надсилання.');
 		return;
 	}
 
 	scheduledMessage.jobId = job.name;
 	await scheduledMessage.save();
+	await sendReply(message, `⏳ Надсилання заплановано на ${kievDate.format(
+		'YYYY-MM-DD HH:mm (Europe/Kiev)'
+	)}`);
+}
+
+// New and restored jobs share the same publication and cleanup behavior.
+async function sendScheduledMessage(record, bot) {
+	const data = record.messageData;
+	try {
+		if (record.mediaGroupId) {
+			await sendMediaGroup(data.media);
+		} else if (data.isText) {
+			await sendTextMessage(data.content, data.entities);
+		} else {
+			await sendMessage(data.chatId, data.messageId, data.content,
+				data.entities || data.captionEntities, data.showCaptionAboveMedia,
+				data.hasMediaSpoiler);
+		}
+	} catch (error) {
+		console.error(`[SCHEDULE] Send failed: ${error.message}`);
+		record.status = 'failed';
+		try {
+			await record.save();
+		} catch (storageError) {
+			console.error(`[SCHEDULE] Could not save failure: ${storageError.message}`);
+		}
+		await sendReply(data.chatId, `❌ Помилка надсилання: ${error.message}`);
+		return;
+	}
+
+	// Failure to delete a source message must not mark a published post as failed.
+	try {
+		record.status = 'sent';
+		await record.save();
+		const messageIds = record.mediaGroupId
+			? data.media.map((item) => item.messageId) : [data.messageId];
+		for (const messageId of messageIds) {
+			try {
+				await bot.telegram.deleteMessage(data.chatId, messageId);
+			} catch (error) {
+				console.error(`[SCHEDULE] Cleanup failed: ${error.message}`);
+			}
+		}
+		await ScheduledMessage.deleteOne({ _id: record._id });
+	} catch (error) {
+		console.error(`[SCHEDULE] Could not finalize publication: ${error.message}`);
+		await sendReply(data.chatId, '⚠️ Допис опубліковано, але не вдалося оновити запис у базі даних. Перевірте його перед повторним надсиланням.');
+	}
 }
 
 // Восстановление заданий при запуске
@@ -134,32 +158,12 @@ async function restoreScheduledMessages(bot) {
 	}
 
 	for (const msg of messages) {
-		const job = schedule.scheduleJob(msg.sendDate, async () => {
-			try {
-				if (msg.mediaGroupId) {
-					await sendMediaGroup(msg.messageData.media);
-				} else if (msg.messageData.isText) {
-					await sendTextMessage(
-						msg.messageData.content,
-						msg.messageData.entities
-					);
-				} else {
-					await sendMessage(
-						msg.messageData.chatId,
-						msg.messageData.messageId,
-						msg.messageData.content,
-						msg.messageData.entities || msg.messageData.captionEntities,
-						msg.messageData.showCaptionAboveMedia,
-						msg.messageData.hasMediaSpoiler
-					);
-				}
-
-				await ScheduledMessage.deleteOne({ _id: msg._id });
-			} catch (error) {
-				msg.status = 'failed';
-				await msg.save();
-			}
-		});
+		const job = schedule.scheduleJob(msg.sendDate, () => sendScheduledMessage(msg, bot));
+		if (!job) {
+			msg.status = 'failed';
+			await msg.save();
+			continue;
+		}
 		msg.jobId = job.name;
 		await msg.save();
 	}

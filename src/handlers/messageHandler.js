@@ -25,22 +25,28 @@ module.exports = (bot, queueManager) => {
 			return;
 		}
 
+		// Dated messages bypass the ordinary queue and its editing cooldown.
+		const handleError = async (error) => {
+			console.error(`[ERROR] Processing message: ${error.message}`);
+			await sendReply(message, `❌ Помилка обробки: ${error.message}`);
+		};
+		if (message.media_group_id) {
+			// Ordinary album collection may span the cooldown, beyond Telegraf's update timeout.
+			processMediaGroup(message, message.media_group_id, queueManager, bot).catch(handleError);
+			return;
+		}
+		try {
+			if (await processScheduledMessage(message, bot)) return;
+		} catch (error) {
+			await handleError(error);
+			return;
+		}
+
 		setTimeout(() => {
 			(async () => {
-				const mediaGroupId = message.media_group_id;
-
 				// Проверка дубликатов
 				if (await duplicateChecker.checkMessageDuplicate(message, queueManager)) {
 					await ctx.deleteMessage();
-					return;
-				}
-
-				// Обработка отложенных сообщений
-				if (await processScheduledMessage(message, bot)) return;
-
-				// Обработка медиагрупп
-				if (mediaGroupId) {
-					await processMediaGroup(message, mediaGroupId, queueManager);
 					return;
 				}
 
@@ -55,10 +61,7 @@ module.exports = (bot, queueManager) => {
 				if (text) {
 					await processTextMessage(message, queueManager);
 				}
-			})().catch(async (error) => {
-				console.error(`[ERROR] Обработка сообщения: ${error.message}`);
-				await sendReply(message, `❌ Ошибка обработки: ${error.message}`);
-			});
+			})().catch(handleError);
 		}, SEND_COOLDOWN);
 	});
 };

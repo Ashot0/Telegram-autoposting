@@ -1,5 +1,11 @@
+const { ADMIN_ID } = require('../config');
+
 module.exports = function (bot, queueManager) {
 	bot.action(/delete_from_queue_(\d+)/, async (ctx) => {
+		if (ctx.chat.id !== ADMIN_ID) {
+			await ctx.answerCbQuery('Недостатньо прав.');
+			return;
+		}
 		const messageIdToDelete = Number(ctx.match[1]);
 		await queueManager.removeFromQueue(messageIdToDelete);
 
@@ -16,6 +22,10 @@ module.exports = function (bot, queueManager) {
 	});
 
 	bot.action(/delete_from_queue_media_(.+)/, async (ctx) => {
+		if (ctx.chat.id !== ADMIN_ID) {
+			await ctx.answerCbQuery('Недостатньо прав.');
+			return;
+		}
 		const mediaGroupId = ctx.match[1];
 		const task = await queueManager.removeMediaGroupFromQueue(mediaGroupId);
 

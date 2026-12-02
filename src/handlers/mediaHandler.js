@@ -22,13 +22,16 @@ function getMediaDetails(message) {
 module.exports.processMediaGroup = async (
 	message,
 	mediaGroupId,
-	queueManager
+	queueManager,
+	bot
 ) => {
 	if (!queueManager.mediaGroups.has(mediaGroupId)) {
 		queueManager.mediaGroups.set(mediaGroupId, []);
 	}
 
-	queueManager.mediaGroups.get(mediaGroupId).push({
+	const group = queueManager.mediaGroups.get(mediaGroupId);
+	if (group.some((item) => item.messageId === message.message_id)) return;
+	group.push({
 		type: getMediaType(message),
 		media: getFileId(message),
 		...getMediaDetails(message),
@@ -40,7 +43,7 @@ module.exports.processMediaGroup = async (
 	});
 
 	if (queueManager.mediaGroups.get(mediaGroupId).length === 1) {
-		await queueManager.processMediaGroup(message, mediaGroupId);
+		await queueManager.processMediaGroup(message, mediaGroupId, bot);
 	}
 };
 

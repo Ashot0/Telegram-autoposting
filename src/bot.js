@@ -70,7 +70,7 @@ setupEditedMessageHandler(bot, queueManager);
 restoreScheduledMessages(bot);
 
 bot.telegram.sendMessage(ADMIN_ID, '🤖 Бот запущен!');
-bot.launch().then(async () => {
+bot.launch(() => {
 	botReady = true;
-	await sendPauseKeyboard(bot, ADMIN_ID);
+	sendPauseKeyboard(bot, ADMIN_ID).catch(console.error);
 });

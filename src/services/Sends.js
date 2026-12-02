@@ -46,14 +46,22 @@ async function sendMediaGroup(media, fromChatId) {
 		throw new Error('[ERROR] Медиагруппа пуста');
 	}
 	try {
+		const orderedMedia = [...media].sort(
+			(first, second) => first.messageId - second.messageId
+		);
 		if (fromChatId && media.every((item) => item.messageId)) {
-			const messageIds = media
-				.map((item) => item.messageId)
-				.sort((first, second) => first - second);
+			const messageIds = orderedMedia.map((item) => item.messageId);
 			await bot.telegram.copyMessages(CHANNEL_ID, fromChatId, messageIds);
 			return;
 		}
-		await bot.telegram.sendMediaGroup(CHANNEL_ID, media);
+		await bot.telegram.sendMediaGroup(CHANNEL_ID, orderedMedia.map((item) => ({
+			type: item.type,
+			media: item.media,
+			caption: item.caption,
+			caption_entities: item.caption_entities,
+			show_caption_above_media: item.show_caption_above_media,
+			has_spoiler: item.has_media_spoiler,
+		})));
 	} catch (error) {
 		throw new Error(
 			`[ERROR] Ошибка при отправке медиагруппы: ${error.message}`

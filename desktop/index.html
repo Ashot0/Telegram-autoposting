@@ -3,7 +3,7 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' data:; connect-src 'none'; object-src 'none'">
 	<title>Autopost · Панель управления</title>
 	<link rel="stylesheet" href="styles.css">
 	<script defer src="renderer.js"></script>
@@ -58,5 +58,6 @@
 		</div>
 	</div>
 	<div id="confirm-dialog" class="dialog-backdrop" hidden><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="dialog-icon">!</div><h2 id="dialog-title">Подтвердите действие</h2><p id="dialog-description"></p><div class="dialog-actions"><button id="dialog-cancel" type="button" class="button outline">Отмена</button><button id="dialog-confirm" type="button" class="button primary">Подтвердить</button></div></div></div>
+	<div id="video-dialog" class="dialog-backdrop" hidden><div class="dialog video-dialog" role="dialog" aria-modal="true" aria-labelledby="video-title"><div class="video-dialog-head"><h2 id="video-title">Видео</h2><button id="video-close" type="button" class="icon-button" aria-label="Закрыть видео">×</button></div><p id="video-message">Загружаем видео…</p><video id="video-player" controls playsinline hidden></video></div></div>
 </body>
 </html>

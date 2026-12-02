@@ -15,13 +15,13 @@ npx expo start
 
 Адрес и токен достаточно ввести один раз: приложение хранит их в SecureStore и восстанавливает после перезапуска, даже если сервер временно недоступен. Кнопка «Отключиться» удаляет сохранённое подключение.
 
-## Установочный файл
+## APK без аккаунта Expo
 
 ```bash
 npm ci
-npx eas login
 npm run build:android
-npm run build:ios
 ```
 
-При первой сборке EAS привяжет проект к вашему аккаунту Expo и выдаст ссылку на готовый файл. Android-команда создаёт APK для установки на устройство. iOS-команда создаёт IPA для зарегистрированных устройств; нужны Apple Developer и регистрация устройств в EAS. Для магазинов доступны `npm run build:android:store` (AAB) и `npm run build:ios:store` (App Store). Перед публикацией проверьте постоянные идентификаторы `android.package` и `ios.bundleIdentifier` в `app.json` (`com.autopost.control`). Готовые APK/IPA в репозитории не хранятся.
+Команда один раз создаёт Android-проект и собирает APK в `dist/autopost-control.apk`. Вход в Expo и подключённый телефон не нужны. Нужны установленные Android SDK и JDK 17; если SDK находится не в стандартной папке, задайте `ANDROID_HOME`. Скрипт ищет JDK 17 в `JAVA_HOME`, кеше Gradle и стандартных папках. На Windows он временно создаёт короткий путь к проекту, чтобы CMake не упёрся в длину путей. Первая сборка загрузит зависимости Gradle и может занять время. APK предназначен для установки и проверки; для Google Play нужна отдельная подписанная сборка.
+
+iOS и сборки для магазинов пока используют EAS (`build:ios`, `build:android:store`, `build:ios:store`) и требуют соответствующие аккаунты. Перед публикацией проверьте идентификаторы `android.package` и `ios.bundleIdentifier` в `app.json` (`com.autopost.control`).

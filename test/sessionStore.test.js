@@ -1,14 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
-const os = require('node:os');
 const path = require('node:path');
 const createSessionStore = require('../desktop/sessionStore');
 
 test('desktop connection is encrypted, restored, replaced and removed', async (t) => {
-	const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'autopost-session-test-'));
+	const directory = await fs.mkdtemp(path.join(__dirname, '.session-test-'));
 	t.after(async () => {
-		assert.ok(path.resolve(directory).startsWith(`${path.resolve(os.tmpdir())}${path.sep}`));
+		assert.ok(path.resolve(directory).startsWith(`${path.resolve(__dirname)}${path.sep}`));
 		await fs.rm(directory, { recursive: true, force: true });
 	});
 	const encryption = {

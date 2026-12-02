@@ -3,16 +3,19 @@ const pageNames = { overview: 'Обзор', queue: 'Очередь', database: '
 const mediaLabels = { photo: 'Фото', video: 'Видео', document: 'Документ', audio: 'Аудио', animation: 'GIF', sticker: 'Стикер', voice: 'Голосовое', video_note: 'Видеосообщение', text: 'Текст' };
 const state = { connected: false, paused: false, refreshing: false, busy: false, logCursor: 0, logs: [], queue: [], database: null, status: null, page: 'overview' };
 let noticeTimer;
+let videoRequest = 0;
 const previewCache = new Map();
 const previewObserver = new IntersectionObserver((entries) => {
 	for (const entry of entries) {
 		if (!entry.isIntersecting) continue;
 		previewObserver.unobserve(entry.target);
-		const image = entry.target;
+		const image = entry.target.querySelector('img');
 		const key = `${image.dataset.task}:${image.dataset.index}:${image.dataset.version}`;
 		let pending = previewCache.get(key);
 		if (!pending) {
-			pending = window.botControl.preview(image.dataset.task, Number(image.dataset.index));
+			pending = window.botControl.preview(image.dataset.task, Number(image.dataset.index))
+				.then((source) => { if (!source) previewCache.delete(key); return source; })
+				.catch(() => { previewCache.delete(key); return null; });
 			previewCache.set(key, pending);
 			if (previewCache.size > 100) previewCache.delete(previewCache.keys().next().value);
 		}
@@ -77,6 +80,35 @@ function itemRow(icon, title, detail, meta, action) {
 	return row;
 }
 
+async function openVideo(taskId, index, title) {
+	const requestId = ++videoRequest;
+	$('video-title').textContent = title;
+	$('video-message').textContent = 'Загружаем видео…';
+	$('video-message').hidden = false;
+	$('video-player').hidden = true;
+	$('video-dialog').hidden = false;
+	$('video-close').focus();
+	try {
+		const source = await window.botControl.video(taskId, index);
+		if (requestId !== videoRequest) return;
+		if (!source) throw new Error('Видео недоступно или превышает 20 МБ.');
+		$('video-player').src = source;
+		$('video-player').hidden = false;
+		$('video-message').hidden = true;
+	} catch (error) {
+		if (requestId === videoRequest) $('video-message').textContent = error.message;
+	}
+}
+
+function closeVideo() {
+	videoRequest++;
+	const player = $('video-player');
+	player.pause();
+	player.removeAttribute('src');
+	player.load();
+	$('video-dialog').hidden = true;
+}
+
 function queueRow(task, allowDelete) {
 	const items = task.items || [];
 	const type = items.map((item) => mediaLabels[item.type] || item.type).filter(Boolean).join(', ') || 'Сообщение';
@@ -90,9 +122,16 @@ function queueRow(task, allowDelete) {
 		strip.className = 'queue-media-strip';
 		items.forEach((item, index) => {
 			if (item.type === 'text') return;
-			const tile = document.createElement('div');
+			const playable = ['video', 'video_note', 'animation'].includes(item.type);
+			const tile = document.createElement(playable ? 'button' : 'div');
 			tile.className = 'queue-media-tile';
 			tile.title = item.fileName || mediaLabels[item.type] || item.type;
+			if (playable) {
+				tile.type = 'button';
+				tile.classList.add('playable');
+				tile.setAttribute('aria-label', `Открыть ${tile.title}`);
+				tile.addEventListener('click', () => openVideo(task.id, index, tile.title));
+			}
 			const fallback = document.createElement('span');
 			fallback.className = 'queue-media-fallback';
 			fallback.textContent = ({ photo: '▧', video: '▻', animation: '▻', video_note: '▻', audio: '♫', voice: '♫', document: '▤', sticker: '✦' })[item.type] || '•';
@@ -100,12 +139,19 @@ function queueRow(task, allowDelete) {
 			if (item.preview) {
 				const image = document.createElement('img');
 				image.alt = `Превью: ${item.fileName || mediaLabels[item.type] || item.type}`;
+				image.hidden = true;
 				image.dataset.task = task.id;
 				image.dataset.index = String(index);
 				image.dataset.version = item.previewVersion || '';
-				image.addEventListener('load', () => { fallback.hidden = true; });
+				image.addEventListener('load', () => { image.hidden = false; fallback.hidden = true; });
 				tile.append(image);
-				previewObserver.observe(image);
+				previewObserver.observe(tile);
+			}
+			if (playable) {
+				const play = document.createElement('span');
+				play.className = 'queue-media-play';
+				play.textContent = '▶';
+				tile.append(play);
 			}
 			const label = document.createElement('span');
 			label.className = 'queue-media-label';
@@ -400,7 +446,12 @@ $('queue-filter').addEventListener('change', renderQueue);
 $('log-search').addEventListener('input', renderLogs);
 $('log-filter').addEventListener('change', renderLogs);
 $('refresh-button').addEventListener('click', refresh);
-document.addEventListener('keydown', (event) => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'r') { event.preventDefault(); refresh(); } });
+$('video-close').addEventListener('click', closeVideo);
+$('video-dialog').addEventListener('click', (event) => { if (event.target === $('video-dialog')) closeVideo(); });
+document.addEventListener('keydown', (event) => {
+	if (event.key === 'Escape' && !$('video-dialog').hidden) closeVideo();
+	if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'r') { event.preventDefault(); refresh(); }
+});
 setInterval(refresh, 5000);
 (async () => {
 	try {

@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
+const request = require('../test-support/request.cjs');
 const mongoose = require('mongoose');
 const QueueTask = require('../src/models/QueueTask');
 const createControlRouter = require('../src/server/controlRouter');
@@ -35,22 +36,18 @@ test('queue preview serves only authenticated stored images without exposing the
 			return new URL(`https://api.telegram.org/file/botTELEGRAM_SECRET/${fileId}.jpg`);
 		} } },
 	}));
-	const server = await new Promise((resolve) => {
-		const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
-	});
 	t.after(() => {
-		server.close();
 		mongoose.connection.readyState = originalReadyState;
 		QueueTask.findOne = originalFindOne;
 		QueueTask.find = originalFind;
 		global.fetch = originalFetch;
 	});
-	const base = `http://127.0.0.1:${server.address().port}/api/control/queue/${'a'.repeat(24)}/media`;
-	const call = (index, token = 'control-secret') => fetch(`${base}/${index}/preview`, { headers: { Authorization: `Bearer ${token}` } });
+	const base = `/api/control/queue/${'a'.repeat(24)}/media`;
+	const call = (index, token = 'control-secret') => request(app, `${base}/${index}/preview`, { headers: { Authorization: `Bearer ${token}` } });
 
 	assert.equal((await call(0, 'wrong')).status, 401);
 	assert.equal((await call('bad')).status, 400);
-	const queue = await (await fetch(`http://127.0.0.1:${server.address().port}/api/control/queue`, {
+	const queue = await (await request(app, '/api/control/queue', {
 		headers: { Authorization: 'Bearer control-secret' },
 	})).json();
 	assert.equal(queue.tasks[0].items[0].fileName, 'clip.mp4');

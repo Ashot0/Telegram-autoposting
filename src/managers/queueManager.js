@@ -3,7 +3,8 @@ const { sendReply } = require('../services/Sends');
 const { getIsPaused } = require('./pauseManager');
 const QueueTask = require('../models/QueueTask');
 const { connect } = require('../db');
-const { ADMIN_ID } = require('../config');
+const { SEND_COOLDOWN } = require('../config');
+const { processScheduledMessage } = require('../handlers/scheduleHandler');
 
 class QueueManager {
 	constructor() {
@@ -30,7 +31,8 @@ class QueueManager {
 		}));
 	}
 
-	async processMediaGroup(message, mediaGroupId, mediaArray) {
+	async processMediaGroup(message, mediaGroupId, bot) {
+		const receivedAt = Date.now();
 		if (this.processingGroups.has(mediaGroupId)) {
 			console.log(
 				`[MEDIA GROUP] Медиагруппа ${mediaGroupId} уже обрабатывается.`
@@ -43,7 +45,11 @@ class QueueManager {
 			console.log(`[MEDIA GROUP] Начало обработки медиагруппы ${mediaGroupId}`);
 
 			// Ждём 3 секунды, чтобы собрать все сообщения группы
-			await new Promise((resolve) => setTimeout(resolve, 3000));
+			let collectedCount;
+			do {
+				collectedCount = this.mediaGroups.get(mediaGroupId)?.length;
+				await new Promise((resolve) => setTimeout(resolve, 3000));
+			} while (collectedCount !== this.mediaGroups.get(mediaGroupId)?.length);
 
 			const groupMedia = this.mediaGroups.get(mediaGroupId);
 			if (!groupMedia || groupMedia.length === 0) {
@@ -51,6 +57,14 @@ class QueueManager {
 				return;
 			}
 			groupMedia.sort((first, second) => first.messageId - second.messageId);
+
+			if (await processScheduledMessage(message, bot, groupMedia)) return;
+
+			// Keep the editing delay only for albums entering the ordinary queue.
+			const remainingCooldown = Number(SEND_COOLDOWN) - (Date.now() - receivedAt);
+			if (remainingCooldown > 0) {
+				await new Promise((resolve) => setTimeout(resolve, remainingCooldown));
+			}
 
 			console.log(
 				`[MEDIA GROUP] Медиагруппа ${mediaGroupId} содержит ${groupMedia.length} файлов.`
@@ -61,13 +75,14 @@ class QueueManager {
 				mediaGroupId,
 				status: { $ne: 'sent' },
 			});
-			if (exists) {
+			if (exists || await this.isMediaGroupDuplicate(groupMedia)) {
 				console.log(`[MEDIA GROUP] Медиагруппа ${mediaGroupId} уже в очереди.`);
-				await this.cleanupMediaGroup(message, groupMedia);
+				await this.cleanupMediaGroup(message, groupMedia, bot);
 				return;
 			}
 
 			// Сохраняем медиагруппу в базу данных
+			groupMedia.sort((first, second) => first.messageId - second.messageId);
 			const task = new QueueTask({
 				chatId: message.chat.id,
 				media: groupMedia,
@@ -81,27 +96,25 @@ class QueueManager {
 			// Отправляем уведомление
 			const inlineKeyboard = Markup.inlineKeyboard([
 				Markup.button.callback(
-					'Удалить медиагруппу из очереди',
+					'Видалити медіагрупу з черги',
 					`delete_from_queue_media_${mediaGroupId}`
 				),
 			]);
 			await sendReply(
 				message,
-				'✅ Медиафайлы добавлены в очередь.',
+				'✅ Медіафайли додано до черги.',
 				inlineKeyboard
 			);
 			console.log(
 				`[MEDIA GROUP] Медиагруппа ${mediaGroupId} успешно обработана.`
 			);
-
-			// Очищаем временные данные
-			this.mediaGroups.delete(mediaGroupId);
 		} catch (error) {
 			console.error(
 				`[ERROR] Ошибка при обработке медиагруппы ${mediaGroupId}: ${error.message}`
 			);
-			await sendReply(message, '❌ Ошибка при обработке медиагруппы.');
+			await sendReply(message, '❌ Помилка обробки медіагрупи.');
 		} finally {
+			this.mediaGroups.delete(mediaGroupId);
 			this.processingGroups.delete(mediaGroupId);
 		}
 	}
@@ -229,7 +242,7 @@ class QueueManager {
 		}
 	}
 
-	async cleanupMediaGroup(message, groupMedia) {
+	async cleanupMediaGroup(message, groupMedia, bot) {
 		console.log(`[CLEANUP] Удаление дубликата медиагруппы.`);
 
 		for (const mediaItem of groupMedia) {

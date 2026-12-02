@@ -83,6 +83,23 @@ ipcMain.handle('control:preview', async (_event, taskId, index) => {
 	} catch { return null; }
 });
 
+ipcMain.handle('control:video', async (_event, taskId, index) => {
+	if (!connection || typeof taskId !== 'string' || !/^[a-f\d]{24}$/i.test(taskId) ||
+		!Number.isSafeInteger(index) || index < 0 || index > 99) return null;
+	try {
+		const response = await fetch(`${connection.baseUrl}/api/control/queue/${taskId}/media/${index}/file`, {
+			headers: { Authorization: `Bearer ${connection.token}` },
+			redirect: 'error',
+			signal: AbortSignal.timeout(30000),
+		});
+		if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'video/mp4') return null;
+		if (Number(response.headers.get('content-length')) > 20 * 1024 * 1024) return null;
+		const data = Buffer.from(await response.arrayBuffer());
+		if (data.length > 20 * 1024 * 1024) return null;
+		return `data:video/mp4;base64,${data.toString('base64')}`;
+	} catch { return null; }
+});
+
 ipcMain.handle('control:profile', async (event) => {
 	if (!connection) throw new Error('Сначала подключитесь к серверу.');
 	const profile = await request(connection.baseUrl, connection.token, 'POST', '/profile', undefined, 20000);

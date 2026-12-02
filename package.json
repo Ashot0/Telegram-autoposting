@@ -4,7 +4,7 @@
 	"description": "",
 	"main": "desktop/main.js",
 	"scripts": {
-		"test": "echo \"Error: no test specified\" && exit 1",
+		"test": "node --test",
 		"start": "node --trace-deprecation src/bot.js",
 		"desktop": "electron .",
 		"build:desktop": "electron-builder --win nsis"

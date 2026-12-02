@@ -56,6 +56,16 @@ This Telegram bot allows administrators to send media messages directly to a Tel
 
 6. The bot will start processing messages sent to it and automatically post them to the specified channel every hour. The server will be running to monitor the bot’s status.
 
+## Tests
+
+Run `npm test` with Node.js 22 or newer. Tests use Node's built-in test runner and do not contact Telegram or MongoDB. API tests exercise Express in process without listening on a network port. Session-storage tests create and remove temporary files in `test/`.
+
+The suite covers album collection and ordering, standalone and album scheduling, restart restoration, queue publication and failures, administrator commands, remote-host environment settings, control API authentication, media previews, model validation, cleanup, logging, and desktop session storage. It includes a flow from incoming album updates through the real scheduling and sending modules with mocked external services.
+
+Messages containing `DD-MM-YYYY HH:mm` are scheduled in `Europe/Kiev`, independently of the ordinary queue, its cooldown, and its pause state. Put the date in an album caption to schedule the entire album. The date marker is removed from the published caption.
+
+See [the reliability review](docs/reliability-review.md) for remaining risks and checks needed on the remote host. These tests do not verify real Telegram permissions, a running MongoDB instance, or desktop/mobile rendering.
+
 ## Monitoring the Bot
 
 The bot includes a simple monitoring server. By default, it runs on port `10000`. You can access its public check by visiting:

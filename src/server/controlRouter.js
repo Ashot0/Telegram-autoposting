@@ -136,7 +136,6 @@ function createControlRouter(token, controls) {
 			return res.status(400).json({ error: 'Неверная запись' });
 		}
 		if (mongoose.connection.readyState !== 1) return res.status(503).json({ error: 'MongoDB недоступна' });
-		if (!controls.getBotReady()) return res.status(503).json({ error: 'Бот ещё не запущен' });
 		const task = await QueueTask.findOne({ _id: req.params.id, status: { $ne: 'sent' } }, 'media').lean();
 		const item = task?.media?.[index];
 		const fileId = item?.thumbnail || (['photo', 'sticker'].includes(item?.type) ? item.media : null);
@@ -163,6 +162,41 @@ function createControlRouter(token, controls) {
 			res.send(Buffer.concat(chunks));
 		} catch {
 			res.status(502).json({ error: 'Не удалось получить превью' });
+		}
+	}));
+
+	router.get('/queue/:id/media/:index/file', asyncRoute(async (req, res) => {
+		const index = Number(req.params.index);
+		if (!/^[a-f\d]{24}$/i.test(req.params.id) || !Number.isSafeInteger(index) || index < 0 || index > 99) {
+			return res.status(400).json({ error: 'Неверная запись' });
+		}
+		if (mongoose.connection.readyState !== 1) return res.status(503).json({ error: 'MongoDB недоступна' });
+		const task = await QueueTask.findOne({ _id: req.params.id, status: { $ne: 'sent' } }, 'media').lean();
+		const item = task?.media?.[index];
+		if (!['video', 'video_note', 'animation'].includes(item?.type) || !item.media) {
+			return res.status(404).json({ error: 'Видео недоступно' });
+		}
+		try {
+			const fileUrl = await controls.bot.telegram.getFileLink(item.media);
+			const upstream = await fetch(fileUrl, { redirect: 'error', signal: AbortSignal.timeout(30000) });
+			if (!upstream.ok || !upstream.body) return res.status(502).json({ error: 'Не удалось получить видео' });
+			const contentType = upstream.headers.get('content-type')?.split(';')[0].toLowerCase();
+			if (!new URL(fileUrl).pathname.toLowerCase().endsWith('.mp4') && contentType !== 'video/mp4') {
+				return res.status(415).json({ error: 'Формат видео не поддерживается' });
+			}
+			const limit = 20 * 1024 * 1024;
+			if (Number(upstream.headers.get('content-length')) > limit) return res.status(413).json({ error: 'Видео превышает 20 МБ' });
+			const chunks = [];
+			let size = 0;
+			for await (const chunk of upstream.body) {
+				size += chunk.length;
+				if (size > limit) return res.status(413).json({ error: 'Видео превышает 20 МБ' });
+				chunks.push(chunk);
+			}
+			res.set({ 'Content-Type': 'video/mp4', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+			res.send(Buffer.concat(chunks));
+		} catch {
+			res.status(502).json({ error: 'Не удалось получить видео' });
 		}
 	}));
 
