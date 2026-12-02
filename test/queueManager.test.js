@@ -44,6 +44,15 @@ test('empty queue returns without attempting publication', async (t) => {
 	assert.deepEqual(s.sent, []);
 });
 
+test('queue count includes unsent posts and excludes completed posts', async (t) => {
+	const s = setup(t);
+	s.QueueTask.countDocuments = async (filter) => {
+		assert.deepEqual(filter, { status: { $ne: 'sent' } });
+		return 5;
+	};
+	assert.equal(await s.manager.getQueueCount(), 5);
+});
+
 test('queue atomically claims the oldest task and permits recovery of stale processing records', async (t) => {
 	const s = setup(t);
 	await s.send();
@@ -69,6 +78,15 @@ test('single queue entries are copied by their original message ID', async (t) =
 	const s = setup(t, { task: { _id: 'task', chatId: 7, media: [{ messageId: 10 }] } });
 	assert.deepEqual(await s.send(), { status: 'sent' });
 	assert.deepEqual(s.sent, [{ type: 'single', args: [7, 10] }]);
+});
+
+test('ordinary premium posts pass saved entities to the sender', async (t) => {
+	const item = { type: 'text', messageId: 10, text: '😀', entities: [
+		{ type: 'custom_emoji', offset: 0, length: 2, custom_emoji_id: '123' },
+	] };
+	const s = setup(t, { task: { _id: 'task', chatId: 7, media: [item] } });
+	assert.equal((await s.send()).status, 'sent');
+	assert.equal(s.sent[0].args[6], item);
 });
 
 test('failed publication returns the task to pending and keeps source messages', async (t) => {

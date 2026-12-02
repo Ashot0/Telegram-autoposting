@@ -4,12 +4,12 @@ const loadModule = require('../test-support/loadModule.cjs');
 
 function setup() {
 	const calls = [];
-	const telegram = Object.fromEntries(['copyMessages', 'sendMediaGroup', 'copyMessage', 'sendMessage'].map((name) =>
+	const telegram = Object.fromEntries(['copyMessages', 'sendMediaGroup', 'copyMessage', 'sendMessage', 'sendPhoto'].map((name) =>
 		[name, async (...args) => { calls.push({ name, args }); }]));
 	const services = loadModule('src/services/Sends.js', {
 		telegraf: { Telegraf: class { constructor() { this.telegram = telegram; } } },
 		'../config': { CHANNEL_ID: 'channel', ADMIN_ID: 7, BOT_TOKEN: 'test' },
-		'./adminLogService': {},
+		'./adminLogService': { addAdminLogMessage: async () => {} },
 	});
 	return { services, telegram, calls };
 }
@@ -20,6 +20,41 @@ test('ordinary albums copy source message IDs in ascending order without mutatin
 	await s.services.sendMediaGroup(media, 7);
 	assert.deepEqual(s.calls, [{ name: 'copyMessages', args: ['channel', 7, [10, 20, 30]] }]);
 	assert.deepEqual(media.map((item) => item.messageId), [30, 10, 20]);
+});
+
+test('ordinary premium captions rebuild albums with explicit custom emoji entities', async () => {
+	const s = setup();
+	const entities = [{ type: 'custom_emoji', offset: 0, length: 2, custom_emoji_id: '1234567890123456789' }];
+	let received;
+	s.telegram.sendMediaGroup = async (_channel, media) => { received = media; return media.map((item) => ({ caption_entities: item.caption_entities })); };
+	await s.services.sendMediaGroup([{ type: 'photo', media: 'photo', messageId: 1, caption: '😀', caption_entities: entities },
+		{ type: 'photo', media: 'photo2', messageId: 2 }], 7);
+	assert.deepEqual(received[0].caption_entities, entities);
+	assert.deepEqual(s.calls, [], 'copyMessages cannot supply the saved entities explicitly');
+});
+
+test('premium text and single media pass their complete saved entities to Telegram', async () => {
+	const s = setup();
+	const entities = [{ type: 'custom_emoji', offset: 0, length: 2, custom_emoji_id: '1234567890123456789' }];
+	const requests = [];
+	s.telegram.sendMessage = async (_channel, text, options) => { requests.push({ text, options }); return { entities }; };
+	s.telegram.sendPhoto = async (_channel, file, options) => { requests.push({ file, options }); return { caption_entities: entities }; };
+	await s.services.sendMessage(7, 1, undefined, undefined, undefined, undefined, { type: 'text', text: '😀', entities });
+	await s.services.sendMessage(7, 2, undefined, undefined, undefined, undefined, { type: 'photo', media: 'photo', caption: '😀', caption_entities: entities });
+	assert.deepEqual(requests[0].options.entities, entities);
+	assert.deepEqual(requests[1].options.caption_entities, entities);
+});
+
+test('Telegram silently dropping premium emoji produces a warning without retrying a published post', async (t) => {
+	const s = setup();
+	const warnings = [];
+	t.mock.method(console, 'warn', (message) => warnings.push(message));
+	s.telegram.sendMessage = async (chat, _text) => chat === 7 ? { message_id: 100 } : { text: '😀' };
+	await assert.doesNotReject(s.services.sendTextMessage('😀', [
+		{ type: 'custom_emoji', offset: 0, length: 2, custom_emoji_id: '123' },
+	]));
+	assert.equal(warnings.length, 1);
+	assert.match(warnings[0], /Fragment/);
 });
 
 test('scheduled and restored albums send saved file IDs in source order with valid Telegram fields', async () => {

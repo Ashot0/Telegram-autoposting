@@ -1,4 +1,5 @@
 const { getFileId } = require('../utils/getFileId');
+const describeMessage = require('../utils/describeMessage');
 const { handlePauseCommand } = require('./pauseHandlers');
 const { processScheduledMessage } = require('./scheduleHandler');
 const {
@@ -14,7 +15,7 @@ module.exports = (bot, queueManager) => {
 	bot.on('message', async (ctx) => {
 		if (ctx.chat.id !== ADMIN_ID) return;
 
-		console.log('Получено сообщение:', ctx.message);
+		console.log(describeMessage(ctx.message));
 
 		const { message } = ctx;
 		const text = message.text;
@@ -28,7 +29,7 @@ module.exports = (bot, queueManager) => {
 		// Dated messages bypass the ordinary queue and its editing cooldown.
 		const handleError = async (error) => {
 			console.error(`[ERROR] Processing message: ${error.message}`);
-			await sendReply(message, `❌ Помилка обробки: ${error.message}`);
+			await sendReply(message, `❌ Ошибка обработки: ${error.message}`);
 		};
 		if (message.media_group_id) {
 			// Ordinary album collection may span the cooldown, beyond Telegraf's update timeout.

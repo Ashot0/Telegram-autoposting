@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Empty, Panel, Screen } from '../../components/Kit';
 import { useControl } from '../../control';
 import { colors } from '../../theme';
+import { logLevelLabel } from '../../api';
 
 type Level = 'all' | 'error' | 'warn' | 'info' | 'log';
 export default function Logs() {
@@ -15,7 +16,7 @@ export default function Logs() {
     <View style={styles.searchBox}><Ionicons name="search-outline" size={19} color={colors.faint} /><TextInput style={styles.search} placeholder="Поиск по сообщению" placeholderTextColor={colors.faint} value={search} onChangeText={setSearch} accessibilityLabel="Поиск в логах" /></View>
     <View style={styles.filters}>{([['all', 'Все'], ['error', 'Ошибки'], ['warn', 'Внимание'], ['info', 'Инфо'], ['log', 'Прочее']] as const).map(([key, label]) => <Pressable key={key} onPress={() => setLevel(key)} style={[styles.chip, level === key && styles.chipActive]}><Text style={[styles.chipText, level === key && styles.chipTextActive]}>{label}</Text></Pressable>)}</View>
     <Text style={styles.count}>{filtered.length} записей · новые сверху</Text>
-    <Panel>{filtered.length ? filtered.map((entry) => <View key={entry.id} style={styles.log}><View style={styles.logHead}><Text style={[styles.level, entry.level === 'error' && { color: colors.danger }, entry.level === 'warn' && { color: colors.warning }]}>{entry.level.toUpperCase()}</Text><Text style={styles.time}>{new Date(entry.at).toLocaleString('ru-RU')}</Text></View><Text style={styles.message}>{entry.message}</Text></View>) : <Empty title="Записей нет" detail={search || level !== 'all' ? 'Сбросьте поиск или фильтр.' : 'Новые события появятся здесь автоматически.'} />}</Panel>
+    <Panel>{filtered.length ? filtered.map((entry) => <View key={entry.id} style={styles.log}><View style={styles.logHead}><Text style={[styles.level, entry.level === 'error' && { color: colors.danger }, entry.level === 'warn' && { color: colors.warning }]}>{logLevelLabel(entry.level)}</Text><Text style={styles.time}>{new Date(entry.at).toLocaleString('ru-RU')}</Text></View><Text style={styles.message}>{entry.message}</Text></View>) : <Empty title="Записей нет" detail={search || level !== 'all' ? 'Сбросьте поиск или фильтр.' : 'Новые события появятся здесь автоматически.'} />}</Panel>
   </Screen>;
 }
 

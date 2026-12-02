@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Empty, ListRow, Metric, Panel, Screen, SectionTitle, formatDate } from '../../components/Kit';
 import { useControl } from '../../control';
+import { logLevelLabel } from '../../api';
 import { colors } from '../../theme';
 
 export default function Overview() {
@@ -46,7 +47,7 @@ export default function Overview() {
     <SectionTitle title="Следующие в очереди" action="Все" onAction={() => router.push('/queue')} />
     <Panel>{queue.length ? queue.slice(0, 3).map((task) => <ListRow key={task.id} icon={task.items.length > 1 ? 'albums-outline' : 'paper-plane-outline'} title={task.items.map((item) => item.type).join(', ') || 'Сообщение'} subtitle={task.items.map((item) => item.text).filter(Boolean).join(' · ') || task.status} right={formatDate(task.createdAt, true)} />) : <Empty title="Очередь пуста" detail="Новые посты появятся после отправки боту." />}</Panel>
     <SectionTitle title="Последние события" action="Все" onAction={() => router.push('/logs')} />
-    <Panel>{logs.length ? logs.slice(-3).reverse().map((entry) => <ListRow key={entry.id} icon={entry.level === 'error' ? 'alert-circle-outline' : 'document-text-outline'} title={entry.message} subtitle={entry.level.toUpperCase()} right={new Date(entry.at).toLocaleTimeString('ru-RU')} />) : <Empty title="Событий пока нет" detail="Логи текущего запуска появятся здесь." />}</Panel>
+    <Panel>{logs.length ? logs.slice(-3).reverse().map((entry) => <ListRow key={entry.id} icon={entry.level === 'error' ? 'alert-circle-outline' : 'document-text-outline'} title={entry.message} subtitle={logLevelLabel(entry.level)} right={new Date(entry.at).toLocaleTimeString('ru-RU')} />) : <Empty title="Событий пока нет" detail="Логи текущего запуска появятся здесь." />}</Panel>
   </Screen>;
 }
 

@@ -77,6 +77,8 @@ This returns a basic response when the server is running. Detailed status is ava
 
 ## Remote desktop control
 
+Пошаговая инструкция на русском: [сборка и подключение панели на другом ноутбуке](docs/remote-panel-setup.md).
+
 The bot stays on the server. The Electron app connects to its existing Express server; it does not start a second bot process.
 
 1. On the server, set `CONTROL_API_TOKEN` in `.env` to a long random secret (for example, generate one with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`). Keep the existing bot and MongoDB settings there too.

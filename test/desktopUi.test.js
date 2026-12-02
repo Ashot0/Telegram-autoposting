@@ -10,7 +10,7 @@ test('desktop controls refer to elements present in the layout', () => {
 	const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
 	const references = new Set([...renderer.matchAll(/\$\('([^']+)'\)/g)].map((match) => match[1]));
 	for (const id of references) assert.ok(ids.has(id), `Missing #${id}`);
-	for (const page of ['overview', 'queue', 'database', 'logs', 'performance', 'settings']) {
+	for (const page of ['overview', 'queue', 'scheduled', 'database', 'logs', 'performance', 'settings']) {
 		assert.match(html, new RegExp(`data-view="${page}"`));
 	}
 });

@@ -25,7 +25,10 @@ test('ordinary media and text preserve queue fields and confirm after saving', a
 	const handler = loadModule('src/handlers/mediaHandler.js', {
 		'../services/Sends': { sendReplyWithDeleteButton: async (...args) => { replies.push(args); } },
 	});
-	const queue = { addToQueue: async (data) => { tasks.push(data); } };
+	const queue = {
+		addToQueue: async (data) => { tasks.push(data); },
+		getQueueCount: async () => tasks.length + 2,
+	};
 	await handler.processMediaMessage({ chat: { id: 7 }, message_id: 10, video: {
 		file_id: 'video', thumbnail: { file_id: 'thumb' }, file_name: 'clip.mp4', file_size: 100, duration: 5,
 	}, caption: 'Допис', caption_entities: [{ type: 'bold', offset: 0, length: 5 }] }, 'video', queue);
@@ -37,6 +40,7 @@ test('ordinary media and text preserve queue fields and confirm after saving', a
 	assert.equal(tasks[1].media[0].text, 'Текст');
 	assert.equal(tasks[1].media[0].entities[0].type, 'italic');
 	assert.equal(replies.length, 2);
+	assert.equal(replies[0][1], '✅ Медиафайл добавлен в очередь. В очереди: 3.');
 });
 
 function duplicateChecker() {

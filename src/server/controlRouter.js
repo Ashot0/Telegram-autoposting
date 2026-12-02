@@ -9,6 +9,23 @@ const { ADMIN_ID } = require('../config');
 const { getIsPaused, setPaused, sendPauseKeyboard } = require('../managers/pauseManager');
 const { getLogs } = require('./logBuffer');
 
+function scheduledMedia(task) {
+	const data = task.messageData || {};
+	if (Array.isArray(data.media) && data.media.length) return data.media;
+	return [{ type: data.isText ? 'text' : data.type || 'media', media: data.fileId,
+		text: data.content || '', thumbnail: data.thumbnail, fileName: data.fileName,
+		fileSize: data.fileSize, duration: data.duration }];
+}
+
+function describeMedia(item) {
+	const previewId = item.thumbnail || (['photo', 'sticker'].includes(item.type) ? item.media : null);
+	return {
+		type: item.type, text: item.text || item.caption || '', fileName: item.fileName || null,
+		fileSize: item.fileSize || null, duration: item.duration || null, preview: Boolean(previewId),
+		previewVersion: previewId ? crypto.createHash('sha256').update(previewId).digest('hex').slice(0, 12) : null,
+	};
+}
+
 function createControlRouter(token, controls) {
 	const router = express.Router();
 	const expected = crypto.createHash('sha256').update(token).digest();
@@ -130,15 +147,38 @@ function createControlRouter(token, controls) {
 		})) });
 	}));
 
-	router.get('/queue/:id/media/:index/preview', asyncRoute(async (req, res) => {
+	router.get('/scheduled', asyncRoute(async (req, res) => {
+		if (mongoose.connection.readyState !== 1) {
+			return res.status(503).json({ error: 'MongoDB недоступна' });
+		}
+		const filter = { status: { $ne: 'sent' } };
+		const [tasks, total] = await Promise.all([
+			ScheduledMessage.find(filter).sort({ sendDate: 1, _id: 1 }).limit(100).lean(),
+			ScheduledMessage.countDocuments(filter),
+		]);
+		res.json({ total, tasks: tasks.map((task) => ({
+			id: String(task._id), createdAt: task.createdAt, sendDate: task.sendDate,
+			status: task.status || 'pending', items: scheduledMedia(task).map(describeMedia),
+		})) });
+	}));
+
+	async function findMedia(req) {
+		const isScheduled = req.path.startsWith('/scheduled/');
+		const model = isScheduled ? ScheduledMessage : QueueTask;
+		const task = await model.findOne({ _id: req.params.id, status: { $ne: 'sent' } },
+			isScheduled ? 'messageData' : 'media').lean();
+		return task ? (isScheduled ? scheduledMedia(task) : task.media)?.[Number(req.params.index)] : null;
+	}
+
+	router.get(['/queue/:id/media/:index/preview', '/scheduled/:id/media/:index/preview'], asyncRoute(async (req, res) => {
 		const index = Number(req.params.index);
 		if (!/^[a-f\d]{24}$/i.test(req.params.id) || !Number.isSafeInteger(index) || index < 0 || index > 99) {
 			return res.status(400).json({ error: 'Неверная запись' });
 		}
 		if (mongoose.connection.readyState !== 1) return res.status(503).json({ error: 'MongoDB недоступна' });
-		const task = await QueueTask.findOne({ _id: req.params.id, status: { $ne: 'sent' } }, 'media').lean();
-		const item = task?.media?.[index];
-		const fileId = item?.thumbnail || (['photo', 'sticker'].includes(item?.type) ? item.media : null);
+		const item = await findMedia(req);
+		const fullPhoto = req.query.full === '1' && item?.type === 'photo';
+		const fileId = fullPhoto ? item.media : item?.thumbnail || (['photo', 'sticker'].includes(item?.type) ? item.media : null);
 		if (!fileId) return res.status(404).json({ error: 'Превью недоступно' });
 		try {
 			const fileUrl = await controls.bot.telegram.getFileLink(fileId);
@@ -149,7 +189,7 @@ function createControlRouter(token, controls) {
 			const type = upstream.headers.get('content-type')?.split(';')[0].toLowerCase();
 			const contentType = types[extension] || (Object.values(types).includes(type) ? type : null);
 			if (!contentType) return res.status(415).json({ error: 'Формат превью не поддерживается' });
-			const limit = 3 * 1024 * 1024;
+			const limit = (fullPhoto ? 20 : 3) * 1024 * 1024;
 			if (Number(upstream.headers.get('content-length')) > limit) return res.status(413).json({ error: 'Превью слишком большое' });
 			const chunks = [];
 			let size = 0;
@@ -165,14 +205,13 @@ function createControlRouter(token, controls) {
 		}
 	}));
 
-	router.get('/queue/:id/media/:index/file', asyncRoute(async (req, res) => {
+	router.get(['/queue/:id/media/:index/file', '/scheduled/:id/media/:index/file'], asyncRoute(async (req, res) => {
 		const index = Number(req.params.index);
 		if (!/^[a-f\d]{24}$/i.test(req.params.id) || !Number.isSafeInteger(index) || index < 0 || index > 99) {
 			return res.status(400).json({ error: 'Неверная запись' });
 		}
 		if (mongoose.connection.readyState !== 1) return res.status(503).json({ error: 'MongoDB недоступна' });
-		const task = await QueueTask.findOne({ _id: req.params.id, status: { $ne: 'sent' } }, 'media').lean();
-		const item = task?.media?.[index];
+		const item = await findMedia(req);
 		if (!['video', 'video_note', 'animation'].includes(item?.type) || !item.media) {
 			return res.status(404).json({ error: 'Видео недоступно' });
 		}

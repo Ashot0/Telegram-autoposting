@@ -14,18 +14,20 @@ function setup(t, { scheduled = false, cooldown = 0 } = {}) {
 	const saved = [];
 	const scheduledGroups = [];
 	const deleted = [];
+	const replies = [];
 	let queueReads = 0;
 	class QueueTask {
 		constructor(data) { Object.assign(this, data); }
 		async save() { saved.push(this); }
 		static async findOne() { queueReads++; return null; }
 		static async find() { queueReads++; return []; }
+		static async countDocuments() { return saved.length + 4; }
 	}
 	const QueueManager = loadModule('src/managers/queueManager.js', {
 		'../db': { connect: async () => {} },
 		'../models/QueueTask': QueueTask,
 		'../config': { SEND_COOLDOWN: cooldown },
-		'../services/Sends': { sendReply: async () => {} },
+		'../services/Sends': { sendReply: async (...args) => { replies.push(args); } },
 		'../handlers/scheduleHandler': { processScheduledMessage: async (message, bot, media) => {
 			if (scheduled) scheduledGroups.push({ message, bot, media: [...media] });
 			return scheduled;
@@ -33,7 +35,7 @@ function setup(t, { scheduled = false, cooldown = 0 } = {}) {
 	});
 	const manager = new QueueManager();
 	const bot = { telegram: { deleteMessage: async (chat, id) => { deleted.push([chat, id]); } } };
-	return { manager, bot, saved, scheduledGroups, deleted, QueueTask, get queueReads() { return queueReads; } };
+	return { manager, bot, saved, scheduledGroups, deleted, replies, QueueTask, get queueReads() { return queueReads; } };
 }
 
 test('out-of-order album updates become one ordered ordinary queue entry', async (t) => {
@@ -49,6 +51,7 @@ test('out-of-order album updates become one ordered ordinary queue entry', async
 	assert.equal(s.saved.length, 1);
 	assert.deepEqual(s.saved[0].media.map((item) => item.messageId), [10, 20, 30]);
 	assert.equal(s.saved[0].media[0].thumbnail, 'small-10');
+	assert.equal(s.replies[0][1], '✅ Медиафайлы добавлены в очередь. В очереди: 5.');
 	assert.equal(s.manager.mediaGroups.size, 0);
 	assert.equal(s.manager.processingGroups.size, 0);
 });

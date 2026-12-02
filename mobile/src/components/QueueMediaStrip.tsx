@@ -1,13 +1,17 @@
 import { useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { QueueTask } from '../api';
 import { useControl } from '../control';
 import { colors } from '../theme';
+import { MediaViewer } from './MediaViewer';
+
+type MediaTask = Pick<QueueTask, 'id' | 'items'>;
 
 const labels: Record<string, string> = {
   photo: 'Фото', video: 'Видео', animation: 'GIF', video_note: 'Видеосообщение',
   audio: 'Аудио', voice: 'Голосовое', document: 'Документ', sticker: 'Стикер',
+  media: 'Медиа',
 };
 export const mediaLabel = (type: string) => labels[type] || (type === 'text' ? 'Текст' : type);
 
@@ -17,29 +21,34 @@ const icons: Record<string, keyof typeof Ionicons.glyphMap> = {
   voice: 'mic-outline', document: 'document-outline', sticker: 'happy-outline',
 };
 
-function MediaTile({ task, index }: { task: QueueTask; index: number }) {
+function MediaTile({ task, index, collection, onOpen }: { task: MediaTask; index: number; collection: string; onOpen: () => void }) {
   const { session } = useControl();
   const [failed, setFailed] = useState(false);
   const item = task.items[index];
   const label = mediaLabel(item.type);
   const source = session && item.preview ? {
-    uri: `${session.baseUrl}/api/control/queue/${task.id}/media/${index}/preview?v=${item.previewVersion || ''}`,
+    uri: `${session.baseUrl}/api/control/${collection}/${task.id}/media/${index}/preview?v=${item.previewVersion || ''}`,
     headers: { Authorization: `Bearer ${session.token}` },
   } : null;
 
-  return <View style={styles.tile} accessible accessibilityLabel={`${label}${item.fileName ? `, ${item.fileName}` : ''}`}>
+  const openable = ['photo', 'video', 'video_note', 'animation'].includes(item.type);
+  return <Pressable style={styles.tile} onPress={onOpen} disabled={!openable} accessibilityRole={openable ? 'button' : undefined} accessibilityLabel={`${openable ? 'Открыть: ' : ''}${label}${item.fileName ? `, ${item.fileName}` : ''}`}>
     {source && !failed ? <Image source={source} style={styles.image} resizeMode="cover" onError={() => setFailed(true)} /> :
       <Ionicons name={icons[item.type] || 'attach-outline'} size={30} color={colors.accent} />}
     <Text style={styles.label} numberOfLines={1}>{item.fileName || label}</Text>
-  </View>;
+  </Pressable>;
 }
 
-export function QueueMediaStrip({ task }: { task: QueueTask }) {
+export function QueueMediaStrip({ task, collection = 'queue' }: { task: MediaTask; collection?: 'queue' | 'scheduled' }) {
+  const { session } = useControl();
+  const [selected, setSelected] = useState<number | null>(null);
   const indexes = task.items.map((item, index) => item.type === 'text' ? -1 : index).filter((index) => index >= 0);
   if (!indexes.length) return null;
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-    {indexes.map((index) => <MediaTile key={`${task.id}:${index}`} task={task} index={index} />)}
-  </ScrollView>;
+  const item = selected === null ? null : task.items[selected];
+  const isVideo = item && ['video', 'video_note', 'animation'].includes(item.type);
+  return <View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+    {indexes.map((index) => <MediaTile key={`${task.id}:${index}:${task.items[index].previewVersion}`} task={task} index={index} collection={collection} onOpen={() => setSelected(index)} />)}
+  </ScrollView>{item && session ? <MediaViewer key={`${collection}:${task.id}:${selected}`} uri={`${session.baseUrl}/api/control/${collection}/${task.id}/media/${selected}/${isVideo ? 'file' : 'preview?full=1'}`} token={session.token} title={item.fileName || mediaLabel(item.type)} isVideo={Boolean(isVideo)} onClose={() => setSelected(null)} /> : null}</View>;
 }
 
 const styles = StyleSheet.create({

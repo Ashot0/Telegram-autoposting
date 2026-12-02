@@ -7,6 +7,7 @@ const {
 	sendReply,
 } = require('../services/Sends');
 const ScheduledMessage = require('../models/ScheduledMessage');
+const { getFileId, getMediaType, getMediaDetails } = require('./getFileId');
 
 function removeScheduleMarker(content, entities, match) {
 	const markerStart = match.index;
@@ -54,11 +55,11 @@ async function scheduleMessage(message, match, bot, media) {
 
 	// Проверяем, что дата в будущем (по Киеву)
 	if (!kievDate.isValid()) {
-		await sendReply(message, '❌ Некоректна дата або час. Формат: ДД-ММ-РРРР ГГ:ХХ.');
+		await sendReply(message, '❌ Некорректная дата или время. Формат: ДД-ММ-ГГГГ ЧЧ:ММ.');
 		return;
 	}
 	if (!kievDate.isAfter(moment())) {
-		await sendReply(message, '❌ Зазначена дата вже минула.');
+		await sendReply(message, '❌ Указанная дата уже прошла.');
 		return;
 	}
 
@@ -67,6 +68,9 @@ async function scheduleMessage(message, match, bot, media) {
 		sendDate: kievDate.toDate(), // сохраняем как Date (UTC)
 		mediaGroupId: media ? message.media_group_id : undefined,
 		messageData: {
+			type: isText ? 'text' : getMediaType(message),
+			...getMediaDetails(message),
+			fileId: getFileId(message),
 			chatId: message.chat.id,
 			messageId: message.message_id,
 			content: processed.content,
@@ -88,13 +92,13 @@ async function scheduleMessage(message, match, bot, media) {
 	if (!job) {
 		console.error('Не удалось создать задание планировщика');
 		await ScheduledMessage.deleteOne({ _id: scheduledMessage._id });
-		await sendReply(message, '❌ Не вдалося створити завдання надсилання.');
+		await sendReply(message, '❌ Не удалось создать задание отправки.');
 		return;
 	}
 
 	scheduledMessage.jobId = job.name;
 	await scheduledMessage.save();
-	await sendReply(message, `⏳ Надсилання заплановано на ${kievDate.format(
+	await sendReply(message, `⏳ Отправка запланирована на ${kievDate.format(
 		'YYYY-MM-DD HH:mm (Europe/Kiev)'
 	)}`);
 }
@@ -110,7 +114,11 @@ async function sendScheduledMessage(record, bot) {
 		} else {
 			await sendMessage(data.chatId, data.messageId, data.content,
 				data.entities || data.captionEntities, data.showCaptionAboveMedia,
-				data.hasMediaSpoiler);
+				data.hasMediaSpoiler, {
+					type: data.type, media: data.fileId, caption: data.content,
+					caption_entities: data.entities || data.captionEntities,
+					show_caption_above_media: data.showCaptionAboveMedia, has_media_spoiler: data.hasMediaSpoiler,
+				});
 		}
 	} catch (error) {
 		console.error(`[SCHEDULE] Send failed: ${error.message}`);
@@ -120,7 +128,7 @@ async function sendScheduledMessage(record, bot) {
 		} catch (storageError) {
 			console.error(`[SCHEDULE] Could not save failure: ${storageError.message}`);
 		}
-		await sendReply(data.chatId, `❌ Помилка надсилання: ${error.message}`);
+		await sendReply(data.chatId, `❌ Ошибка отправки: ${error.message}`);
 		return;
 	}
 
@@ -140,7 +148,7 @@ async function sendScheduledMessage(record, bot) {
 		await ScheduledMessage.deleteOne({ _id: record._id });
 	} catch (error) {
 		console.error(`[SCHEDULE] Could not finalize publication: ${error.message}`);
-		await sendReply(data.chatId, '⚠️ Допис опубліковано, але не вдалося оновити запис у базі даних. Перевірте його перед повторним надсиланням.');
+		await sendReply(data.chatId, '⚠️ Пост опубликован, но не удалось обновить запись в базе данных. Проверьте её перед повторной отправкой.');
 	}
 }
 

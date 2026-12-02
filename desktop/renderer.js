@@ -1,7 +1,8 @@
 const $ = (id) => document.getElementById(id);
-const pageNames = { overview: 'Обзор', queue: 'Очередь', database: 'База данных', logs: 'Логи', performance: 'Производительность', settings: 'Подключение' };
-const mediaLabels = { photo: 'Фото', video: 'Видео', document: 'Документ', audio: 'Аудио', animation: 'GIF', sticker: 'Стикер', voice: 'Голосовое', video_note: 'Видеосообщение', text: 'Текст' };
-const state = { connected: false, paused: false, refreshing: false, busy: false, logCursor: 0, logs: [], queue: [], database: null, status: null, page: 'overview' };
+const pageNames = { overview: 'Обзор', queue: 'Очередь', scheduled: 'Отложенные', database: 'База данных', logs: 'Логи', performance: 'Производительность', settings: 'Подключение' };
+const logLabels = { log: 'Событие', info: 'Информация', warn: 'Предупреждение', error: 'Ошибка' };
+const mediaLabels = { photo: 'Фото', video: 'Видео', document: 'Документ', audio: 'Аудио', animation: 'GIF', sticker: 'Стикер', voice: 'Голосовое', video_note: 'Видеосообщение', text: 'Текст', media: 'Медиа' };
+const state = { connected: false, paused: false, refreshing: false, busy: false, logCursor: 0, logs: [], queue: [], scheduled: [], scheduledTotal: 0, database: null, status: null, page: 'overview' };
 let noticeTimer;
 let videoRequest = 0;
 const previewCache = new Map();
@@ -10,10 +11,10 @@ const previewObserver = new IntersectionObserver((entries) => {
 		if (!entry.isIntersecting) continue;
 		previewObserver.unobserve(entry.target);
 		const image = entry.target.querySelector('img');
-		const key = `${image.dataset.task}:${image.dataset.index}:${image.dataset.version}`;
+		const key = `${image.dataset.collection}:${image.dataset.task}:${image.dataset.index}:${image.dataset.version}`;
 		let pending = previewCache.get(key);
 		if (!pending) {
-			pending = window.botControl.preview(image.dataset.task, Number(image.dataset.index))
+			pending = window.botControl.preview(image.dataset.task, Number(image.dataset.index), image.dataset.collection)
 				.then((source) => { if (!source) previewCache.delete(key); return source; })
 				.catch(() => { previewCache.delete(key); return null; });
 			previewCache.set(key, pending);
@@ -80,20 +81,22 @@ function itemRow(icon, title, detail, meta, action) {
 	return row;
 }
 
-async function openVideo(taskId, index, title) {
+async function openVideo(taskId, index, title, collection = 'queue', isPhoto = false) {
+	closeVideo();
 	const requestId = ++videoRequest;
 	$('video-title').textContent = title;
-	$('video-message').textContent = 'Загружаем видео…';
+	$('video-message').textContent = isPhoto ? 'Загружаем фото…' : 'Загружаем видео…';
 	$('video-message').hidden = false;
 	$('video-player').hidden = true;
 	$('video-dialog').hidden = false;
 	$('video-close').focus();
 	try {
-		const source = await window.botControl.video(taskId, index);
+		const source = await window.botControl[isPhoto ? 'image' : 'video'](taskId, index, collection);
 		if (requestId !== videoRequest) return;
-		if (!source) throw new Error('Видео недоступно или превышает 20 МБ.');
-		$('video-player').src = source;
-		$('video-player').hidden = false;
+		if (!source) throw new Error('Медиа недоступно или превышает 20 МБ.');
+		const viewer = $(isPhoto ? 'image-viewer' : 'video-player');
+		viewer.src = source;
+		viewer.hidden = false;
 		$('video-message').hidden = true;
 	} catch (error) {
 		if (requestId === videoRequest) $('video-message').textContent = error.message;
@@ -106,16 +109,29 @@ function closeVideo() {
 	player.pause();
 	player.removeAttribute('src');
 	player.load();
+	player.hidden = true;
+	$('image-viewer').removeAttribute('src');
+	$('image-viewer').hidden = true;
 	$('video-dialog').hidden = true;
 }
 
-function queueRow(task, allowDelete) {
+function queueRow(task, allowDelete, collection = 'queue') {
 	const items = task.items || [];
 	const type = items.map((item) => mediaLabels[item.type] || item.type).filter(Boolean).join(', ') || 'Сообщение';
 	const preview = items.map((item) => item.text || item.fileName).filter(Boolean).join(' · ');
 	const detail = preview || `${items.length} элементов · ${task.status === 'processing' ? 'обрабатывается' : 'ожидает'}`;
-	const row = itemRow(items.length > 1 ? '▦' : '↗', type, detail, date(task.createdAt, true),
+	const scheduled = collection === 'scheduled';
+	const scheduledDate = scheduled ? new Date(task.sendDate).toLocaleString('ru-RU', { timeZone: 'Europe/Kiev' }) : '';
+	const row = itemRow(scheduled ? '◷' : items.length > 1 ? '▦' : '↗', type,
+		scheduled ? `Отправка: ${scheduledDate} (Киев) · ${task.status === 'failed' ? 'Ошибка отправки' : 'Ожидает'}` : detail,
+		scheduled ? '' : date(task.createdAt, true),
 		allowDelete && task.status === 'pending' ? () => deleteTask(task.id) : null);
+	if (scheduled && preview) {
+		const text = document.createElement('p');
+		text.className = 'scheduled-content';
+		text.textContent = preview;
+		row.querySelector('.item-body').append(text);
+	}
 	const media = items.filter((item) => item.type !== 'text');
 	if (media.length) {
 		const strip = document.createElement('div');
@@ -123,14 +139,15 @@ function queueRow(task, allowDelete) {
 		items.forEach((item, index) => {
 			if (item.type === 'text') return;
 			const playable = ['video', 'video_note', 'animation'].includes(item.type);
-			const tile = document.createElement(playable ? 'button' : 'div');
+			const openable = playable || item.type === 'photo';
+			const tile = document.createElement(openable ? 'button' : 'div');
 			tile.className = 'queue-media-tile';
 			tile.title = item.fileName || mediaLabels[item.type] || item.type;
-			if (playable) {
+			if (openable) {
 				tile.type = 'button';
 				tile.classList.add('playable');
 				tile.setAttribute('aria-label', `Открыть ${tile.title}`);
-				tile.addEventListener('click', () => openVideo(task.id, index, tile.title));
+				tile.addEventListener('click', () => openVideo(task.id, index, tile.title, collection, !playable));
 			}
 			const fallback = document.createElement('span');
 			fallback.className = 'queue-media-fallback';
@@ -141,6 +158,7 @@ function queueRow(task, allowDelete) {
 				image.alt = `Превью: ${item.fileName || mediaLabels[item.type] || item.type}`;
 				image.hidden = true;
 				image.dataset.task = task.id;
+				image.dataset.collection = collection;
 				image.dataset.index = String(index);
 				image.dataset.version = item.previewVersion || '';
 				image.addEventListener('load', () => { image.hidden = false; fallback.hidden = true; });
@@ -181,10 +199,25 @@ function renderQueue() {
 }
 
 function renderScheduled() {
+	const search = $('scheduled-search').value.trim().toLowerCase();
+	const filter = $('scheduled-filter').value;
+	const tasks = state.scheduled.filter((task) => (filter === 'all' || task.status === filter) &&
+		(!search || task.items.map((item) => `${mediaLabels[item.type] || item.type} ${item.text} ${item.fileName || ''}`).join(' ').toLowerCase().includes(search)));
+	const posts = $('scheduled-queue-list');
+	if (!tasks.length) empty(posts, 'Нет отложенных постов', search || filter !== 'all' ? 'Попробуйте другой поиск или фильтр.' : 'Отправьте боту сообщение с датой в тексте или подписи.');
+	else posts.replaceChildren(...tasks.map((task) => queueRow(task, false, 'scheduled')));
+	$('scheduled-total').textContent = `${tasks.length} из ${state.scheduledTotal}`;
+	$('nav-scheduled-count').textContent = state.scheduledTotal;
+	for (const tile of document.querySelectorAll('.queue-media-tile')) {
+		if (tile.querySelector('img:not([src])')) previewObserver.observe(tile);
+	}
+}
+
+function renderScheduledSummary() {
 	const list = $('scheduled-list');
 	const items = state.database?.recentScheduled || [];
 	if (!items.length) return empty(list, 'Нет отложенных сообщений', 'Запланированные публикации появятся здесь.');
-	list.replaceChildren(...items.map((item) => itemRow('◷', `Отправка ${date(item.sendDate)}`, `Статус: ${item.status || 'pending'} · создано ${date(item.createdAt)}`, '')));
+	list.replaceChildren(...items.map((item) => itemRow('◷', `Отправка ${date(item.sendDate)}`, `Статус: ${{ pending: 'Ожидает', failed: 'С ошибкой', sent: 'Отправлено' }[item.status] || 'Ожидает'} · создано ${date(item.createdAt)}`, '')));
 }
 
 function renderLogs() {
@@ -200,7 +233,7 @@ function renderLogs() {
 		time.textContent = new Date(entry.at).toLocaleTimeString('ru-RU');
 		const badge = document.createElement('span');
 		badge.className = 'log-level';
-		badge.textContent = entry.level;
+		badge.textContent = logLabels[entry.level] || entry.level;
 		const message = document.createElement('p');
 		message.textContent = entry.message;
 		row.append(time, badge, message);
@@ -211,7 +244,7 @@ function renderLogs() {
 	const recent = $('overview-log-list');
 	const latest = state.logs.slice(-4).reverse();
 	if (!latest.length) empty(recent, 'Пока нет событий', 'Логи текущего запуска появятся здесь.');
-	else recent.replaceChildren(...latest.map((entry) => itemRow(entry.level === 'error' ? '!' : '≡', entry.message, entry.level.toUpperCase(), new Date(entry.at).toLocaleTimeString('ru-RU'))));
+	else recent.replaceChildren(...latest.map((entry) => itemRow(entry.level === 'error' ? '!' : '≡', entry.message, logLabels[entry.level] || entry.level, new Date(entry.at).toLocaleTimeString('ru-RU'))));
 }
 
 function renderStatus() {
@@ -245,7 +278,7 @@ function renderDatabase() {
 	$('db-scheduled').textContent = state.database.scheduled;
 	$('db-failed').textContent = state.database.failed;
 	$('overview-scheduled').textContent = state.database.scheduled;
-	renderScheduled();
+	renderScheduledSummary();
 }
 
 function renderMetrics(metrics) {
@@ -293,8 +326,9 @@ async function refresh() {
 			window.botControl.call('status'), window.botControl.call('metrics'),
 			window.botControl.call('database'), window.botControl.call('queue'),
 			window.botControl.call('logs', state.logCursor),
+			window.botControl.call('scheduled'),
 		]);
-		const [status, metrics, database, queue, logs] = results.map((item) => item.status === 'fulfilled' ? item.value : null);
+		const [status, metrics, database, queue, logs, scheduled] = results.map((item) => item.status === 'fulfilled' ? item.value : null);
 		if (status) { state.status = status; renderStatus(); }
 		else {
 			$('sidebar-connection').textContent = 'Нет связи с сервером';
@@ -305,6 +339,8 @@ async function refresh() {
 		if (metrics) renderMetrics(metrics);
 		if (database) { state.database = database; renderDatabase(); }
 		if (queue) { state.queue = queue.tasks; renderQueue(); }
+		if (scheduled) { state.scheduled = scheduled.tasks; state.scheduledTotal = scheduled.total; }
+		renderScheduled();
 		if (logs) {
 			for (const entry of logs.entries) state.logCursor = Math.max(state.logCursor, entry.id);
 			state.logs = [...state.logs, ...logs.entries].slice(-300);
@@ -393,6 +429,8 @@ $('disconnect-button').addEventListener('click', async () => {
 		state.status = null;
 		state.database = null;
 		state.queue = [];
+		state.scheduled = [];
+		state.scheduledTotal = 0;
 		state.logs = [];
 		state.logCursor = 0;
 		previewCache.clear();
@@ -443,10 +481,17 @@ $('profile-button').addEventListener('click', async () => {
 
 $('queue-search').addEventListener('input', renderQueue);
 $('queue-filter').addEventListener('change', renderQueue);
+$('scheduled-search').addEventListener('input', renderScheduled);
+$('scheduled-filter').addEventListener('change', renderScheduled);
 $('log-search').addEventListener('input', renderLogs);
 $('log-filter').addEventListener('change', renderLogs);
 $('refresh-button').addEventListener('click', refresh);
 $('video-close').addEventListener('click', closeVideo);
+$('image-viewer').addEventListener('error', () => {
+	$('image-viewer').hidden = true;
+	$('video-message').hidden = false;
+	$('video-message').textContent = 'Не удалось отобразить фото.';
+});
 $('video-dialog').addEventListener('click', (event) => { if (event.target === $('video-dialog')) closeVideo(); });
 document.addEventListener('keydown', (event) => {
 	if (event.key === 'Escape' && !$('video-dialog').hidden) closeVideo();

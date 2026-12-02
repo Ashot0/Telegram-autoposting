@@ -5,6 +5,7 @@ const QueueTask = require('../models/QueueTask');
 const { connect } = require('../db');
 const { SEND_COOLDOWN } = require('../config');
 const { processScheduledMessage } = require('../handlers/scheduleHandler');
+const { customEmojiEntities } = require('../utils/customEmoji');
 
 class QueueManager {
 	constructor() {
@@ -96,13 +97,13 @@ class QueueManager {
 			// Отправляем уведомление
 			const inlineKeyboard = Markup.inlineKeyboard([
 				Markup.button.callback(
-					'Видалити медіагрупу з черги',
+					'Удалить медиагруппу из очереди',
 					`delete_from_queue_media_${mediaGroupId}`
 				),
 			]);
 			await sendReply(
 				message,
-				'✅ Медіафайли додано до черги.',
+				`✅ Медиафайлы добавлены в очередь. В очереди: ${await this.getQueueCount()}.`,
 				inlineKeyboard
 			);
 			console.log(
@@ -112,7 +113,7 @@ class QueueManager {
 			console.error(
 				`[ERROR] Ошибка при обработке медиагруппы ${mediaGroupId}: ${error.message}`
 			);
-			await sendReply(message, '❌ Помилка обробки медіагрупи.');
+			await sendReply(message, '❌ Ошибка при обработке медиагруппы.');
 		} finally {
 			this.mediaGroups.delete(mediaGroupId);
 			this.processingGroups.delete(mediaGroupId);
@@ -170,10 +171,12 @@ class QueueManager {
 					}
 				}
 			} else {
-				await sendMessage(
-					task.chatId,
-					task.media[0].messageId
-				);
+				const item = task.media[0];
+				if (customEmojiEntities(item.entities).length || customEmojiEntities(item.caption_entities).length) {
+					await sendMessage(task.chatId, item.messageId, undefined, undefined, undefined, undefined, item);
+				} else {
+					await sendMessage(task.chatId, item.messageId);
+				}
 				await markTaskSent();
 				try {
 					await bot.telegram.deleteMessage(
@@ -221,6 +224,10 @@ class QueueManager {
 
 	async removeMediaGroupFromQueue(mediaGroupId) {
 		await QueueTask.deleteOne({ mediaGroupId });
+	}
+
+	async getQueueCount() {
+		return await QueueTask.countDocuments({ status: { $ne: 'sent' } });
 	}
 
 	async getQueue() {

@@ -3,11 +3,11 @@ import { AppState } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { apiRequest, ApiError, normalizeAddress, type BotStatus, type Credentials, type Database, type LogEntry, type Metrics, type QueueTask } from './api';
+import { apiRequest, ApiError, normalizeAddress, type BotStatus, type Credentials, type Database, type LogEntry, type Metrics, type QueueTask, type ScheduledTask } from './api';
 
 const STORAGE_KEY = 'autopost-control-session';
-type Data = { status: BotStatus | null; metrics: Metrics | null; database: Database | null; queue: QueueTask[]; logs: LogEntry[] };
-const initialData: Data = { status: null, metrics: null, database: null, queue: [], logs: [] };
+type Data = { status: BotStatus | null; metrics: Metrics | null; database: Database | null; queue: QueueTask[]; scheduled: ScheduledTask[]; scheduledTotal: number; logs: LogEntry[] };
+const initialData: Data = { status: null, metrics: null, database: null, queue: [], scheduled: [], scheduledTotal: 0, logs: [] };
 type ControlContextValue = Data & {
   session: Credentials | null;
   restoring: boolean;
@@ -48,6 +48,7 @@ export function ControlProvider({ children }: { children: ReactNode }) {
         apiRequest<Database>(active, 'GET', '/database'),
         apiRequest<{ tasks: QueueTask[] }>(active, 'GET', '/queue'),
         apiRequest<{ entries: LogEntry[] }>(active, 'GET', `/logs?after=${logCursor.current}`),
+        apiRequest<{ tasks: ScheduledTask[]; total: number }>(active, 'GET', '/scheduled'),
       ]);
       if (sessionRef.current !== active) return;
       const status = results[0].status === 'fulfilled' ? results[0].value : null;
@@ -55,12 +56,15 @@ export function ControlProvider({ children }: { children: ReactNode }) {
       const database = results[2].status === 'fulfilled' ? results[2].value : null;
       const queue = results[3].status === 'fulfilled' ? results[3].value : null;
       const logs = results[4].status === 'fulfilled' ? results[4].value : null;
+      const scheduled = results[5].status === 'fulfilled' ? results[5].value : null;
       if (logs) for (const entry of logs.entries) logCursor.current = Math.max(logCursor.current, entry.id);
       setData((previous) => ({
         status: status || previous.status,
         metrics: metrics || previous.metrics,
         database: database || previous.database,
         queue: queue ? queue.tasks : previous.queue,
+        scheduled: scheduled ? scheduled.tasks : previous.scheduled,
+        scheduledTotal: scheduled ? scheduled.total : previous.scheduledTotal,
         logs: logs ? [...previous.logs, ...logs.entries].slice(-100) : previous.logs,
       }));
       setUpdatedAt(new Date());

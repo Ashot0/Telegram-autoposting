@@ -28,7 +28,7 @@ for (const group of [false, true]) {
 				assert.equal(calls[0][0], group ? 'group' : 'single');
 				assert.deepEqual(calls.filter((call) => call[0] === 'delete').map((call) => call[2]), group ? [10, 20] : [10]);
 			} else {
-				assert.deepEqual(calls, [['answer', 'Недостатньо прав.']]);
+				assert.deepEqual(calls, [['answer', 'Недостаточно прав.']]);
 			}
 		});
 	}

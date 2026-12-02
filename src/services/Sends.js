@@ -8,6 +8,18 @@ const {
 } = require('./adminLogService');
 
 const bot = new Telegraf(BOT_TOKEN);
+const { customEmojiEntities } = require('../utils/customEmoji');
+
+async function verifyCustomEmoji(expected, received) {
+	const key = (entity) => `${entity.offset}:${entity.length}:${entity.custom_emoji_id}`;
+	const expectedIds = customEmojiEntities(expected).map(key).sort();
+	if (!expectedIds.length) return;
+	const receivedIds = customEmojiEntities(received).map(key).sort();
+	if (expectedIds.length === receivedIds.length && expectedIds.every((id, index) => id === receivedIds[index])) return;
+	const warning = 'Telegram не сохранил premium-эмодзи в опубликованном посте. Для custom emoji в канале боту нужен дополнительный username с Fragment; Premium владельца действует только в личных чатах и группах.';
+	console.warn(`[EMOJI] ${warning}`);
+	await sendReply(ADMIN_ID, `⚠️ ${warning}`);
+}
 
 // Функция для отправки обычного сообщения (копирование)
 async function sendMessage(
@@ -16,15 +28,30 @@ async function sendMessage(
 	caption,
 	caption_entities,
 	show_caption_above_media,
-	has_media_spoiler
+	has_media_spoiler,
+	source
 ) {
 	try {
+		if (source?.type === 'text' && customEmojiEntities(source.entities).length) {
+			await sendTextMessage(source.text, source.entities);
+			return;
+		}
 		const options = {};
 		if (caption !== undefined) {
 			options.caption = caption;
 			options.caption_entities = caption_entities;
 			options.show_caption_above_media = show_caption_above_media;
 			options.has_media_spoiler = has_media_spoiler;
+		}
+		const mediaMethods = { photo: 'sendPhoto', video: 'sendVideo', animation: 'sendAnimation',
+			audio: 'sendAudio', document: 'sendDocument', voice: 'sendVoice' };
+		if (source?.media && mediaMethods[source.type] && customEmojiEntities(source.caption_entities).length) {
+			const result = await bot.telegram[mediaMethods[source.type]](CHANNEL_ID, source.media, {
+				caption: source.caption, caption_entities: source.caption_entities,
+				show_caption_above_media: source.show_caption_above_media, has_spoiler: source.has_media_spoiler,
+			});
+			await verifyCustomEmoji(source.caption_entities, result?.caption_entities);
+			return;
 		}
 		await bot.telegram.copyMessage(CHANNEL_ID, chatId, messageId, options);
 	} catch (error) {
@@ -34,7 +61,8 @@ async function sendMessage(
 
 async function sendTextMessage(text, entities) {
 	try {
-		await bot.telegram.sendMessage(CHANNEL_ID, text, { entities });
+		const result = await bot.telegram.sendMessage(CHANNEL_ID, text, { entities });
+		await verifyCustomEmoji(entities, result?.entities);
 	} catch (error) {
 		throw new Error(`[ERROR] Ошибка при отправке текста: ${error.message}`);
 	}
@@ -49,12 +77,13 @@ async function sendMediaGroup(media, fromChatId) {
 		const orderedMedia = [...media].sort(
 			(first, second) => first.messageId - second.messageId
 		);
-		if (fromChatId && media.every((item) => item.messageId)) {
+		if (fromChatId && media.every((item) => item.messageId) &&
+			!media.some((item) => customEmojiEntities(item.caption_entities).length)) {
 			const messageIds = orderedMedia.map((item) => item.messageId);
 			await bot.telegram.copyMessages(CHANNEL_ID, fromChatId, messageIds);
 			return;
 		}
-		await bot.telegram.sendMediaGroup(CHANNEL_ID, orderedMedia.map((item) => ({
+		const result = await bot.telegram.sendMediaGroup(CHANNEL_ID, orderedMedia.map((item) => ({
 			type: item.type,
 			media: item.media,
 			caption: item.caption,
@@ -62,6 +91,9 @@ async function sendMediaGroup(media, fromChatId) {
 			show_caption_above_media: item.show_caption_above_media,
 			has_spoiler: item.has_media_spoiler,
 		})));
+		for (let index = 0; index < orderedMedia.length; index++) {
+			await verifyCustomEmoji(orderedMedia[index].caption_entities, result?.[index]?.caption_entities);
+		}
 	} catch (error) {
 		throw new Error(
 			`[ERROR] Ошибка при отправке медиагруппы: ${error.message}`

@@ -65,11 +65,12 @@ ipcMain.handle('control:disconnect', async () => {
 	connection = null;
 });
 
-ipcMain.handle('control:preview', async (_event, taskId, index) => {
+ipcMain.handle('control:preview', async (_event, taskId, index, collection = 'queue', full = false) => {
 	if (!connection || typeof taskId !== 'string' || !/^[a-f\d]{24}$/i.test(taskId) ||
-		!Number.isSafeInteger(index) || index < 0 || index > 99) return null;
+		!Number.isSafeInteger(index) || index < 0 || index > 99 ||
+		!['queue', 'scheduled'].includes(collection)) return null;
 	try {
-		const response = await fetch(`${connection.baseUrl}/api/control/queue/${taskId}/media/${index}/preview`, {
+		const response = await fetch(`${connection.baseUrl}/api/control/${collection}/${taskId}/media/${index}/preview${full ? '?full=1' : ''}`, {
 			headers: { Authorization: `Bearer ${connection.token}` },
 			redirect: 'error',
 			signal: AbortSignal.timeout(12000),
@@ -77,17 +78,20 @@ ipcMain.handle('control:preview', async (_event, taskId, index) => {
 		if (!response.ok) return null;
 		const type = response.headers.get('content-type')?.split(';')[0];
 		if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(type)) return null;
+		const limit = (full ? 20 : 3) * 1024 * 1024;
+		if (Number(response.headers.get('content-length')) > limit) return null;
 		const data = Buffer.from(await response.arrayBuffer());
-		if (data.length > 3 * 1024 * 1024) return null;
+		if (data.length > limit) return null;
 		return `data:${type};base64,${data.toString('base64')}`;
 	} catch { return null; }
 });
 
-ipcMain.handle('control:video', async (_event, taskId, index) => {
+ipcMain.handle('control:video', async (_event, taskId, index, collection = 'queue') => {
 	if (!connection || typeof taskId !== 'string' || !/^[a-f\d]{24}$/i.test(taskId) ||
-		!Number.isSafeInteger(index) || index < 0 || index > 99) return null;
+		!Number.isSafeInteger(index) || index < 0 || index > 99 ||
+		!['queue', 'scheduled'].includes(collection)) return null;
 	try {
-		const response = await fetch(`${connection.baseUrl}/api/control/queue/${taskId}/media/${index}/file`, {
+		const response = await fetch(`${connection.baseUrl}/api/control/${collection}/${taskId}/media/${index}/file`, {
 			headers: { Authorization: `Bearer ${connection.token}` },
 			redirect: 'error',
 			signal: AbortSignal.timeout(30000),
@@ -121,6 +125,7 @@ ipcMain.handle('control:call', async (_event, action, value) => {
 		case 'metrics': return request(baseUrl, token, 'GET', '/metrics');
 		case 'database': return request(baseUrl, token, 'GET', '/database');
 		case 'queue': return request(baseUrl, token, 'GET', '/queue');
+		case 'scheduled': return request(baseUrl, token, 'GET', '/scheduled');
 		case 'logs': {
 			const after = Number(value);
 			if (!Number.isSafeInteger(after) || after < 0) throw new Error('Неверный номер записи.');

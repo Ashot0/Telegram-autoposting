@@ -92,7 +92,7 @@ test('failure to create a job removes the saved schedule and reports an error', 
 	s.schedule.scheduleJob = () => null;
 	await s.scheduler.scheduleMessage({ chat: { id: 7 }, message_id: 10, text: marker }, matchDate(marker), s.bot);
 	assert.deepEqual(s.removed, [{ _id: 1 }]);
-	assert.match(s.replies[0][1], /Не вдалося/);
+	assert.match(s.replies[0][1], /Не удалось/);
 });
 
 test('restored albums use the same sender and delete every source message', async (t) => {
@@ -149,7 +149,7 @@ test('a database failure after publication reports the uncertain state without c
 	await assert.doesNotReject(s.jobs[0].callback());
 	assert.equal(s.sends.length, 1);
 	assert.deepEqual(s.deletions, []);
-	assert.match(s.replies.at(-1)[1], /Допис опубліковано/);
+	assert.match(s.replies.at(-1)[1], /Пост опубликован/);
 });
 
 test('date removal adjusts UTF-16 entity offsets and drops entities overlapping the date', (t) => {
@@ -161,4 +161,19 @@ test('date removal adjusts UTF-16 entity offsets and drops entities overlapping 
 	], matchDate(text));
 	assert.equal(result.content, '😀  Текст');
 	assert.deepEqual(result.entities, [{ type: 'bold', offset: 4, length: 5 }]);
+});
+
+test('scheduled premium emoji keep their IDs and UTF-16 ranges after removing the date', async (t) => {
+	const s = setup(t);
+	const caption = `${marker} 😀 Текст`;
+	const entities = [{ type: 'custom_emoji', offset: marker.length + 1, length: 2, custom_emoji_id: '1234567890123456789' }];
+	const message = { chat: { id: 7 }, message_id: 10, photo: [{ file_id: 'photo', width: 640 }], caption, caption_entities: entities };
+	await s.scheduler.scheduleMessage(message, matchDate(caption), s.bot);
+	assert.equal(s.records[0].messageData.fileId, 'photo');
+	assert.equal(s.records[0].messageData.type, 'photo');
+	assert.equal(s.records[0].messageData.thumbnail, 'photo');
+	await s.jobs[0].callback();
+	assert.deepEqual(s.sends[0].args[3], [{ ...entities[0], offset: 0 }]);
+	assert.equal(s.sends[0].args[6].media, 'photo');
+	assert.deepEqual(s.sends[0].args[6].caption_entities, [{ ...entities[0], offset: 0 }]);
 });
