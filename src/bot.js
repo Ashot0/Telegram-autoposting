@@ -3,6 +3,7 @@ const schedule = require('node-schedule');
 
 const { startServer } = require('./server/server');
 const { captureConsole } = require('./server/logBuffer');
+const launchBot = require('./utils/launchBot');
 
 const { restoreScheduledMessages } = require('./utils/scheduler');
 const { scheduleMessage } = require('./utils/scheduler');
@@ -69,8 +70,17 @@ setupEditedMessageHandler(bot, queueManager);
 
 restoreScheduledMessages(bot);
 
-bot.telegram.sendMessage(ADMIN_ID, '🤖 Бот запущен!');
-bot.launch(() => {
+bot.telegram.sendMessage(ADMIN_ID, '🤖 Бота увімкнено!').catch((error) => {
+	console.error('[START] Не вдалося надіслати сповіщення:', error.code || 'UNKNOWN');
+});
+launchBot(bot, () => {
 	botReady = true;
-	sendPauseKeyboard(bot, ADMIN_ID).catch(console.error);
+	sendPauseKeyboard(bot, ADMIN_ID).catch((error) => {
+		console.error('[START] Не вдалося надіслати клавіатуру:', error.code || 'UNKNOWN');
+	});
+}, () => {
+	botReady = false;
+}).catch((error) => {
+	console.error('[START] Не вдалося запустити бота:', error.code || 'UNKNOWN');
+	process.exit(1);
 });

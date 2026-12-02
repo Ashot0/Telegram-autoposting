@@ -2,7 +2,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const loadModule = require('../test-support/loadModule.cjs');
 
-test('remote control becomes ready when polling launches, while launch() is still pending', async () => {
+test('remote control becomes ready while launch is pending, even if the startup notice fails', async (t) => {
+	const errors = [];
+	t.mock.method(console, 'error', (...args) => errors.push(args.join(' ')));
 	let controls;
 	let onLaunch;
 	let instance;
@@ -12,7 +14,10 @@ test('remote control becomes ready when polling launches, while launch() is stil
 		constructor(token) {
 			assert.equal(token, config.BOT_TOKEN);
 			instance = this;
-			this.telegram = { sendMessage: async (...args) => { calls.push(['notice', ...args]); } };
+			this.telegram = { sendMessage: async (...args) => {
+				calls.push(['notice', ...args]);
+				throw Object.assign(new Error('https://api.telegram.org/botSECRET/sendMessage'), { code: 'ETIMEDOUT' });
+			} };
 		}
 		launch(callback) { onLaunch = callback; return new Promise(() => {}); }
 	}
@@ -41,6 +46,10 @@ test('remote control becomes ready when polling launches, while launch() is stil
 	});
 	assert.equal(controls.getBotReady(), false);
 	assert.equal(typeof onLaunch, 'function');
+	await Promise.resolve();
+	assert.equal(errors.length, 1);
+	assert.ok(errors[0].includes('ETIMEDOUT'));
+	assert.ok(!errors[0].includes('SECRET'));
 	onLaunch();
 	assert.equal(controls.getBotReady(), true);
 	assert.equal(calls.find((call) => call[0] === 'keyboard')[2], config.ADMIN_ID);
