@@ -58,7 +58,7 @@ This Telegram bot allows administrators to send media messages directly to a Tel
 
 ## Tests
 
-Run `npm test` with Node.js 22 or newer. Tests use Node's built-in test runner and do not contact Telegram or MongoDB. API tests exercise Express in process without listening on a network port. Session-storage tests create and remove temporary files in `test/`.
+Run `npm test` with Node.js 22 or newer. Before running the full suite, install dependencies in both packages: `npm ci` at the repository root and `npm ci` in `mobile/`. Mobile logic tests use the TypeScript compiler already declared in the mobile package. Tests use Node's built-in test runner and do not contact Telegram or MongoDB. API tests exercise Express in process without listening on a network port. Session-storage tests create and remove temporary files in `test/`.
 
 The suite covers album collection and ordering, standalone and album scheduling, restart restoration, queue publication and failures, administrator commands, remote-host environment settings, control API authentication, media previews, model validation, cleanup, logging, and desktop session storage. It includes a flow from incoming album updates through the real scheduling and sending modules with mocked external services.
 

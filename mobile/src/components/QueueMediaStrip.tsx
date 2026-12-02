@@ -31,7 +31,7 @@ function MediaTile({ task, index, collection, onOpen }: { task: MediaTask; index
     headers: { Authorization: `Bearer ${session.token}` },
   } : null;
 
-  const openable = ['photo', 'video', 'video_note', 'animation'].includes(item.type);
+  const openable = !item.unavailableReason && ['photo', 'video', 'video_note', 'animation'].includes(item.type);
   return <Pressable style={styles.tile} onPress={onOpen} disabled={!openable} accessibilityRole={openable ? 'button' : undefined} accessibilityLabel={`${openable ? 'Открыть: ' : ''}${label}${item.fileName ? `, ${item.fileName}` : ''}`}>
     {source && !failed ? <Image source={source} style={styles.image} resizeMode="cover" onError={() => setFailed(true)} /> :
       <Ionicons name={icons[item.type] || 'attach-outline'} size={30} color={colors.accent} />}
@@ -48,12 +48,12 @@ export function QueueMediaStrip({ task, collection = 'queue' }: { task: MediaTas
   const isVideo = item && ['video', 'video_note', 'animation'].includes(item.type);
   return <View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
     {indexes.map((index) => <MediaTile key={`${task.id}:${index}:${task.items[index].previewVersion}`} task={task} index={index} collection={collection} onOpen={() => setSelected(index)} />)}
-  </ScrollView>{item && session ? <MediaViewer key={`${collection}:${task.id}:${selected}`} uri={`${session.baseUrl}/api/control/${collection}/${task.id}/media/${selected}/${isVideo ? 'file' : 'preview?full=1'}`} token={session.token} title={item.fileName || mediaLabel(item.type)} isVideo={Boolean(isVideo)} onClose={() => setSelected(null)} /> : null}</View>;
+  </ScrollView>{task.items.some((entry) => entry.unavailableReason) ? <Text style={{ color: colors.warning, marginTop: 8 }}>{task.items.find((entry) => entry.unavailableReason)?.unavailableReason}</Text> : null}{item && session ? <MediaViewer key={`${collection}:${task.id}:${selected}`} uri={`${session.baseUrl}/api/control/${collection}/${task.id}/media/${selected}/${isVideo ? 'file' : 'preview?full=1'}`} token={session.token} title={item.fileName || mediaLabel(item.type)} isVideo={Boolean(isVideo)} onClose={() => setSelected(null)} /> : null}</View>;
 }
 
 const styles = StyleSheet.create({
   strip: { gap: 8, paddingTop: 11, paddingBottom: 2 },
   tile: { width: 96, height: 90, borderRadius: 11, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   image: { position: 'absolute', width: '100%', height: '100%' },
-  label: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 5, paddingVertical: 4, backgroundColor: '#0B1420D9', color: colors.text, textAlign: 'center', fontSize: 10, fontWeight: '700' },
+  label: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 5, paddingVertical: 4, backgroundColor: '#101A16D9', color: colors.text, textAlign: 'center', fontSize: 10, fontWeight: '700' },
 });

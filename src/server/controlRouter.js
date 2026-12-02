@@ -8,23 +8,9 @@ const ScheduledMessage = require('../models/ScheduledMessage');
 const { ADMIN_ID } = require('../config');
 const { getIsPaused, setPaused, sendPauseKeyboard } = require('../managers/pauseManager');
 const { getLogs } = require('./logBuffer');
-
-function scheduledMedia(task) {
-	const data = task.messageData || {};
-	if (Array.isArray(data.media) && data.media.length) return data.media;
-	return [{ type: data.isText ? 'text' : data.type || 'media', media: data.fileId,
-		text: data.content || '', thumbnail: data.thumbnail, fileName: data.fileName,
-		fileSize: data.fileSize, duration: data.duration }];
-}
-
-function describeMedia(item) {
-	const previewId = item.thumbnail || (['photo', 'sticker'].includes(item.type) ? item.media : null);
-	return {
-		type: item.type, text: item.text || item.caption || '', fileName: item.fileName || null,
-		fileSize: item.fileSize || null, duration: item.duration || null, preview: Boolean(previewId),
-		previewVersion: previewId ? crypto.createHash('sha256').update(previewId).digest('hex').slice(0, 12) : null,
-	};
-}
+const { scheduledMedia, describeMedia } = require('../utils/postMedia');
+const controlEvents = require('./controlEvents');
+const createPostEditorRouter = require('./postEditorRouter');
 
 function createControlRouter(token, controls) {
 	const router = express.Router();
@@ -61,7 +47,7 @@ function createControlRouter(token, controls) {
 		});
 	}));
 
-	router.get('/metrics', (req, res) => {
+	function readMetrics() {
 		const now = performance.now();
 		const cpu = process.cpuUsage(previousCpu);
 		const elapsed = Math.max(now - previousTime, 1);
@@ -77,7 +63,23 @@ function createControlRouter(token, controls) {
 			eventLoopP95Ms: Math.round(eventLoop.percentile(95) / 1e6 * 10) / 10,
 		};
 		eventLoop.reset();
-		res.json(metrics);
+		return metrics;
+	}
+	router.get('/metrics', (req, res) => res.json(readMetrics()));
+	router.get('/events', (req, res) => {
+		res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform',
+			Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+		res.flushHeaders();
+		const send = (event, data = {}) => {
+			try { if (!res.destroyed) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); }
+			catch { res.end(); }
+		};
+		const changed = () => send('refresh');
+		controlEvents.on('changed', changed);
+		send('refresh');
+		const metrics = setInterval(() => send('metrics', readMetrics()), 5000);
+		const reconcile = setInterval(changed, 30000);
+		res.on('close', () => { clearInterval(metrics); clearInterval(reconcile); controlEvents.off('changed', changed); });
 	});
 
 	router.post('/profile', asyncRoute(async (req, res) => {
@@ -134,6 +136,7 @@ function createControlRouter(token, controls) {
 			id: String(task._id),
 			createdAt: task.createdAt,
 			status: task.status || 'pending',
+			editVersion: task.editVersion || 0,
 			items: task.media.map((item) => ({
 				type: item.type,
 				text: (item.text || item.caption || '').slice(0, 300),
@@ -158,7 +161,7 @@ function createControlRouter(token, controls) {
 		]);
 		res.json({ total, tasks: tasks.map((task) => ({
 			id: String(task._id), createdAt: task.createdAt, sendDate: task.sendDate,
-			status: task.status || 'pending', items: scheduledMedia(task).map(describeMedia),
+			status: task.status || 'pending', editVersion: task.editVersion || 0, items: scheduledMedia(task).map(describeMedia),
 		})) });
 	}));
 
@@ -182,7 +185,7 @@ function createControlRouter(token, controls) {
 		if (!fileId) return res.status(404).json({ error: 'Превью недоступно' });
 		try {
 			const fileUrl = await controls.bot.telegram.getFileLink(fileId);
-			const upstream = await fetch(fileUrl, { redirect: 'error', signal: AbortSignal.timeout(10000) });
+			const upstream = await fetch(fileUrl, { redirect: 'error', signal: AbortSignal.timeout(fullPhoto ? 30000 : 10000) });
 			if (!upstream.ok || !upstream.body) return res.status(502).json({ error: 'Не удалось получить превью' });
 			const extension = new URL(fileUrl).pathname.match(/\.(jpe?g|png|webp|gif)$/i)?.[1]?.toLowerCase();
 			const types = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
@@ -244,6 +247,7 @@ function createControlRouter(token, controls) {
 			return res.status(400).json({ error: 'Ожидается paused: true или false' });
 		}
 		setPaused(req.body.paused);
+		controlEvents.emit('changed');
 		if (controls.getBotReady()) {
 			sendPauseKeyboard(controls.bot, ADMIN_ID)
 				.catch((error) => console.error('[CONTROL] Pause keyboard:', error));
@@ -274,8 +278,10 @@ function createControlRouter(token, controls) {
 			$or: [{ status: 'pending' }, { status: { $exists: false } }],
 		});
 		if (!task) return res.status(404).json({ error: 'Ожидающая запись не найдена' });
+		controlEvents.emit('changed');
 		res.json({ deleted: true });
 	}));
+	router.use(createPostEditorRouter(controls));
 
 	router.use((error, req, res, next) => {
 		console.error('[CONTROL] Request failed:', error);

@@ -7,6 +7,7 @@ import { Button, Empty, ListRow, Metric, Panel, Screen, SectionTitle, formatDate
 import { useControl } from '../../control';
 import { logLevelLabel } from '../../api';
 import { colors } from '../../theme';
+import { PondDecor } from '../../components/PondMark';
 
 export default function Overview() {
   const { status, database, queue, logs, pause, sendNext } = useControl();
@@ -36,8 +37,9 @@ export default function Overview() {
   const running = Boolean(status?.botReady);
   const healthy = running && !status?.paused;
   return <Screen title="Обзор системы" eyebrow="ЦЕНТР УПРАВЛЕНИЯ" subtitle="Состояние бота и публикаций в реальном времени.">
-    <LinearGradient colors={['#1E6278', '#173E5B', '#152C48']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-      <View style={styles.heroTop}><View style={[styles.dot, { backgroundColor: healthy ? colors.good : colors.warning }]} /><Text style={styles.heroLabel}>СОСТОЯНИЕ БОТА</Text><Ionicons name="paper-plane-outline" size={27} color="#94E5E0" style={{ marginLeft: 'auto' }} /></View>
+    <LinearGradient colors={['#356240', '#284a31', '#223b28']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+      <PondDecor />
+      <View style={styles.heroTop}><View style={[styles.dot, { backgroundColor: healthy ? colors.good : colors.warning }]} /><Text style={styles.heroLabel}>СОСТОЯНИЕ БОТА</Text><Ionicons name="paper-plane-outline" size={27} color="#b9d1a8" style={{ marginLeft: 'auto' }} /></View>
       <Text style={styles.heroTitle}>{running ? status?.paused ? 'Публикации на паузе' : 'Бот работает стабильно' : 'Бот запускается'}</Text>
       <Text style={styles.heroCopy}>{running ? status?.paused ? 'Очередь сохранена. Автоматическая отправка остановлена.' : 'Публикации идут по расписанию.' : 'Сервер доступен, ожидаем запуска Telegram-бота.'}</Text>
       <View style={styles.heroActions}><View style={{ flex: 1 }}><Button title={status?.paused ? 'Возобновить' : 'Пауза'} icon={status?.paused ? 'play-outline' : 'pause-outline'} onPress={toggle} busy={busy} disabled={!running} /></View><View style={{ flex: 1 }}><Button title="Отправить пост" icon="send-outline" variant="secondary" onPress={confirmSend} disabled={busy || !running || status?.paused || !status?.queueCount} /></View></View>
@@ -52,5 +54,5 @@ export default function Overview() {
 }
 
 const styles = StyleSheet.create({
-  hero: { borderRadius: 20, borderColor: '#2D6F82', borderWidth: 1, padding: 23, minHeight: 225, justifyContent: 'space-between' }, heroTop: { flexDirection: 'row', alignItems: 'center', gap: 8 }, dot: { width: 8, height: 8, borderRadius: 4 }, heroLabel: { color: '#B1DCE1', fontSize: 10, fontWeight: '900', letterSpacing: 1.4 }, heroTitle: { color: '#FFF', fontSize: 25, fontWeight: '900', marginTop: 13 }, heroCopy: { color: '#C1D8E4', fontSize: 12, marginTop: 6, lineHeight: 18 }, heroActions: { flexDirection: 'row', gap: 9, marginTop: 23 }, grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, message: { paddingVertical: 11 }, messageText: { color: colors.accent, fontSize: 12 },
+  hero: { overflow: 'hidden', borderRadius: 26, borderColor: '#426d4d', borderWidth: 1, padding: 23, minHeight: 225, justifyContent: 'space-between' }, heroTop: { flexDirection: 'row', alignItems: 'center', gap: 8 }, dot: { width: 8, height: 8, borderRadius: 4 }, heroLabel: { color: '#c7d5bd', fontSize: 10, fontWeight: '900', letterSpacing: 1.4 }, heroTitle: { color: '#FFF', fontSize: 25, fontWeight: '900', marginTop: 13 }, heroCopy: { color: '#d1dbca', fontSize: 12, marginTop: 6, lineHeight: 18 }, heroActions: { flexDirection: 'row', gap: 9, marginTop: 23 }, grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, message: { paddingVertical: 11 }, messageText: { color: colors.accent, fontSize: 12 },
 });

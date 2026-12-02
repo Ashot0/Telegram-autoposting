@@ -1,8 +1,9 @@
 export type Credentials = { baseUrl: string; token: string };
 export type BotStatus = { botReady: boolean; paused: boolean; databaseConnected: boolean; queueCount: number | null; nextRun: string | null };
 export type Metrics = { uptimeSeconds: number; cpuPercent: number; rssBytes: number; heapUsedBytes: number; heapTotalBytes: number; eventLoopP95Ms: number };
-export type QueueTask = { id: string; createdAt: string; status: 'pending' | 'processing'; items: { type: string; text: string; fileName: string | null; fileSize: number | null; duration: number | null; preview: boolean; previewVersion: string | null }[] };
-export type ScheduledTask = Omit<QueueTask, 'status'> & { sendDate: string; status: 'pending' | 'failed' };
+export type QueueTask = { id: string; createdAt: string; editVersion?: number; status: 'pending' | 'processing'; items: { type: string; text: string; fileName: string | null; fileSize: number | null; duration: number | null; preview: boolean; previewVersion: string | null; unavailableReason?: string }[] };
+export type ScheduledTask = Omit<QueueTask, 'status'> & { sendDate: string; status: 'pending' | 'processing' | 'failed' };
+export type EditPost = { editVersion: number; items?: { index?: number; uploadId?: string; type?: string; text: string }[]; sendDate?: string };
 export type Scheduled = { _id: string; sendDate: string; status: string; createdAt: string };
 export type Database = { pending: number; processing: number; scheduled: number; failed: number; recentScheduled: Scheduled[] };
 export type LogEntry = { id: number; at: string; level: 'log' | 'info' | 'warn' | 'error'; message: string };

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Empty, Panel, Screen } from '../../components/Kit';
 import { QueueMediaStrip, mediaLabel } from '../../components/QueueMediaStrip';
+import { PostActions } from '../../components/PostActions';
 import { useControl } from '../../control';
 import { colors } from '../../theme';
 
@@ -21,12 +22,13 @@ export default function ScheduledQueue() {
       <Text style={[styles.status, task.status === 'failed' && styles.failed]}>{task.status === 'failed' ? 'Ошибка отправки' : 'Ожидает'}</Text>
       <QueueMediaStrip task={task} collection="scheduled" />
       <Text style={styles.content}>{task.items.map((item) => item.text || item.fileName).filter(Boolean).join('\n\n') || `${task.items.length} элементов без подписи`}</Text>
+      <PostActions task={task} collection="scheduled" />
     </View>) : <Empty title="Нет отложенных постов" detail={search || filter !== 'all' ? 'Попробуйте другой поиск или фильтр.' : 'Отправьте боту сообщение с датой в тексте или подписи.'} />}</Panel>
   </Screen>;
 }
 
 const styles = StyleSheet.create({
   search: { color: colors.text, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 13 },
-  filters: { flexDirection: 'row', gap: 8 }, chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, backgroundColor: colors.surface }, active: { backgroundColor: '#23505D' }, chipText: { color: colors.text, fontSize: 12 },
+  filters: { flexDirection: 'row', gap: 8 }, chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, backgroundColor: colors.surface }, active: { backgroundColor: '#324f39' }, chipText: { color: colors.text, fontSize: 12 },
   row: { paddingVertical: 16, borderBottomColor: colors.border, borderBottomWidth: 1 }, title: { color: colors.text, fontSize: 14, fontWeight: '700' }, date: { color: colors.muted, fontSize: 12, marginTop: 7 }, status: { color: colors.good, fontSize: 12, marginTop: 5 }, failed: { color: colors.danger }, content: { color: colors.text, fontSize: 13, lineHeight: 20, marginTop: 12 },
 });

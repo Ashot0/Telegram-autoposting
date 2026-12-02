@@ -9,10 +9,11 @@ const scheduledMessageSchema = new mongoose.Schema(
 		jobId: String,
 		status: {
 			type: String,
-			enum: ['pending', 'sent', 'failed'],
+			enum: ['pending', 'processing', 'sent', 'failed'],
 			default: 'pending',
 		},
 		createdAt: { type: Date, default: Date.now },
+		editVersion: { type: Number, default: 0 },
 	},
 	{ collection: MONGODB_SCHEDULED_MESSAGE_COLLECTION }
 );

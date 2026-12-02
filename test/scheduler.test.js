@@ -19,12 +19,18 @@ function setup(t) {
 		async save() { if (!records.includes(this)) records.push(this); }
 		static async deleteOne(filter) { removed.push(filter); }
 		static async find() { return records; }
+		static async findOneAndUpdate(filter, update) {
+			const record = records.find((entry) => entry._id === filter._id && entry.status === filter.status &&
+				new Date(entry.sendDate).getTime() === new Date(filter.sendDate).getTime());
+			if (record) Object.assign(record, update.$set);
+			return record || null;
+		}
 	}
 	const schedule = { scheduleJob: (date, callback) => {
-		const job = { name: `job-${jobs.length}`, date, callback };
+		const job = { name: `job-${jobs.length}`, date, callback, canceled: false, cancel() { this.canceled = true; } };
 		jobs.push(job);
 		return job;
-	} };
+	}, cancelJob() {} };
 	const services = Object.fromEntries(['sendMediaGroup', 'sendMessage', 'sendTextMessage'].map((name) =>
 		[name, async (...args) => { sends.push({ name, args }); }]));
 	services.sendReply = async (...args) => { replies.push(args); };
@@ -113,8 +119,9 @@ test('a rejected Telegram send leaves a failed record and does not delete source
 	const scheduler = loadModule('src/utils/scheduler.js', {
 		'node-schedule': s.schedule,
 		'../models/ScheduledMessage': class {
-			constructor(data) { Object.assign(this, data); s.records.push(this); }
+			constructor(data) { Object.assign(this, { _id: 1, status: 'pending' }, data); s.records.push(this); }
 			async save() {}
+			static async findOneAndUpdate() { const record = s.records[0]; record.status = 'processing'; return record; }
 		},
 		'../services/Sends': { ...s.services, sendTextMessage: async () => { throw new Error('429'); } },
 	});
@@ -161,6 +168,44 @@ test('date removal adjusts UTF-16 entity offsets and drops entities overlapping 
 	], matchDate(text));
 	assert.equal(result.content, '😀  Текст');
 	assert.deepEqual(result.entities, [{ type: 'bold', offset: 4, length: 5 }]);
+});
+
+test('rescheduling cancels the old job and a raced callback cannot publish the old date', async (t) => {
+	const s = setup(t);
+	await s.scheduler.scheduleMessage({ chat: { id: 7 }, message_id: 10, text: marker }, matchDate(marker), s.bot);
+	const old = s.jobs[0];
+	s.records[0].sendDate = new Date('2099-12-03T12:00:00Z');
+	s.records[0].messageData.media = [{ type: 'text', text: 'changed', edited: true }];
+	s.records[0].messageData.edited = true;
+	s.scheduler.installScheduledJob(s.records[0], s.bot);
+	assert.equal(old.canceled, true);
+	await old.callback();
+	assert.equal(s.sends.length, 0);
+	await Promise.all([s.jobs[1].callback(), s.jobs[1].callback()]);
+	assert.equal(s.sends.length, 1);
+	assert.equal(s.sends[0].args[0], 'changed');
+});
+
+test('deleted schedules cannot be published by an already queued callback', async (t) => {
+	const s = setup(t);
+	await s.scheduler.scheduleMessage({ chat: { id: 7 }, message_id: 10, text: marker }, matchDate(marker), s.bot);
+	s.scheduler.cancelScheduledJob(s.records[0]);
+	s.records.length = 0;
+	await s.jobs[0].callback();
+	assert.equal(s.jobs[0].canceled, true);
+	assert.equal(s.sends.length, 0);
+});
+
+test('a scheduled job reads the latest edited captions and media order from storage', async (t) => {
+	const s = setup(t);
+	await s.scheduler.scheduleMessage({ chat: { id: 7 }, message_id: 10, text: marker }, matchDate(marker), s.bot);
+	s.records[0].messageData = { chatId: 7, edited: true, media: [
+		{ type: 'photo', media: 'first', messageId: 20, position: 0, caption: 'new', edited: true },
+		{ type: 'video', media: 'second', messageId: 10, position: 1, edited: true },
+	] };
+	await s.jobs[0].callback();
+	assert.deepEqual(s.sends[0].args[0].map((item) => item.media), ['first', 'second']);
+	assert.equal(s.sends[0].args[0][0].caption, 'new');
 });
 
 test('scheduled premium emoji keep their IDs and UTF-16 ranges after removing the date', async (t) => {

@@ -25,4 +25,4 @@ export default function Performance() {
   </Screen>;
 }
 
-const styles = StyleSheet.create({ grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, profile: { padding: 22 }, icon: { width: 47, height: 47, borderRadius: 12, backgroundColor: '#1C4857', justifyContent: 'center', alignItems: 'center', marginBottom: 16 }, title: { color: colors.text, fontSize: 19, fontWeight: '800' }, copy: { color: colors.muted, lineHeight: 20, fontSize: 12, marginTop: 8, marginBottom: 22 }, feedback: { color: colors.accent, fontSize: 11, marginTop: 14 } });
+const styles = StyleSheet.create({ grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, profile: { padding: 22 }, icon: { width: 47, height: 47, borderRadius: 12, backgroundColor: '#2b4832', justifyContent: 'center', alignItems: 'center', marginBottom: 16 }, title: { color: colors.text, fontSize: 19, fontWeight: '800' }, copy: { color: colors.muted, lineHeight: 20, fontSize: 12, marginTop: 8, marginBottom: 22 }, feedback: { color: colors.accent, fontSize: 11, marginTop: 14 } });

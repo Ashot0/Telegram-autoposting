@@ -125,7 +125,7 @@ function queueRow(task, allowDelete, collection = 'queue') {
 	const row = itemRow(scheduled ? '◷' : items.length > 1 ? '▦' : '↗', type,
 		scheduled ? `Отправка: ${scheduledDate} (Киев) · ${task.status === 'failed' ? 'Ошибка отправки' : 'Ожидает'}` : detail,
 		scheduled ? '' : date(task.createdAt, true),
-		allowDelete && task.status === 'pending' ? () => deleteTask(task.id) : null);
+		null);
 	if (scheduled && preview) {
 		const text = document.createElement('p');
 		text.className = 'scheduled-content';
@@ -139,7 +139,7 @@ function queueRow(task, allowDelete, collection = 'queue') {
 		items.forEach((item, index) => {
 			if (item.type === 'text') return;
 			const playable = ['video', 'video_note', 'animation'].includes(item.type);
-			const openable = playable || item.type === 'photo';
+			const openable = !item.unavailableReason && (playable || item.type === 'photo');
 			const tile = document.createElement(openable ? 'button' : 'div');
 			tile.className = 'queue-media-tile';
 			tile.title = item.fileName || mediaLabels[item.type] || item.type;
@@ -178,6 +178,19 @@ function queueRow(task, allowDelete, collection = 'queue') {
 			strip.append(tile);
 		});
 		row.querySelector('.item-body').append(strip);
+	}
+	const unavailable = items.find((item) => item.unavailableReason);
+	if (unavailable) {
+		const warning = document.createElement('p'); warning.className = 'editor-error';
+		warning.textContent = unavailable.unavailableReason; row.querySelector('.item-body').append(warning);
+	}
+	if ((allowDelete || scheduled) && task.status !== 'processing') {
+		const actions = document.createElement('div'); actions.className = 'post-actions';
+		const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'button outline'; edit.textContent = 'Редактировать';
+		edit.addEventListener('click', () => window.postEditor.open(task, collection, refresh));
+		const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'button outline'; remove.textContent = 'Удалить';
+		remove.addEventListener('click', () => deleteTask(task.id, collection));
+		actions.append(edit, remove); row.querySelector('.item-body').append(actions);
 	}
 	return row;
 }
@@ -390,10 +403,10 @@ function confirmAction(title, description, buttonLabel) {
 	});
 }
 
-async function deleteTask(id) {
-	if (state.busy || !await confirmAction('Удалить запись?', 'Этот пост исчезнет из очереди и не будет отправлен автоматически.', 'Удалить пост')) return;
+async function deleteTask(id, collection = 'queue') {
+	if (state.busy || !await confirmAction('Удалить пост?', 'Пост не будет опубликован.', 'Удалить')) return;
 	state.busy = true;
-	try { await window.botControl.call('deleteTask', id); await refresh(); showNotice('Пост удалён из очереди.'); }
+	try { await window.botControl.deletePost(collection, id); await refresh(); showNotice('Пост удалён.'); }
 	catch (error) { showNotice(error.message, true); }
 	finally { state.busy = false; renderStatus(); }
 }

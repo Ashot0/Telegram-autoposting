@@ -9,6 +9,7 @@ const {
 
 const bot = new Telegraf(BOT_TOKEN);
 const { customEmojiEntities } = require('../utils/customEmoji');
+const { orderedMedia } = require('../utils/postMedia');
 
 async function verifyCustomEmoji(expected, received) {
 	const key = (entity) => `${entity.offset}:${entity.length}:${entity.custom_emoji_id}`;
@@ -32,7 +33,7 @@ async function sendMessage(
 	source
 ) {
 	try {
-		if (source?.type === 'text' && customEmojiEntities(source.entities).length) {
+		if (source?.type === 'text' && (source.edited || customEmojiEntities(source.entities).length)) {
 			await sendTextMessage(source.text, source.entities);
 			return;
 		}
@@ -44,8 +45,8 @@ async function sendMessage(
 			options.has_media_spoiler = has_media_spoiler;
 		}
 		const mediaMethods = { photo: 'sendPhoto', video: 'sendVideo', animation: 'sendAnimation',
-			audio: 'sendAudio', document: 'sendDocument', voice: 'sendVoice' };
-		if (source?.media && mediaMethods[source.type] && customEmojiEntities(source.caption_entities).length) {
+			audio: 'sendAudio', document: 'sendDocument', voice: 'sendVoice', sticker: 'sendSticker', video_note: 'sendVideoNote' };
+		if (source?.media && mediaMethods[source.type] && (source.edited || customEmojiEntities(source.caption_entities).length)) {
 			const result = await bot.telegram[mediaMethods[source.type]](CHANNEL_ID, source.media, {
 				caption: source.caption, caption_entities: source.caption_entities,
 				show_caption_above_media: source.show_caption_above_media, has_spoiler: source.has_media_spoiler,
@@ -74,16 +75,14 @@ async function sendMediaGroup(media, fromChatId) {
 		throw new Error('[ERROR] Медиагруппа пуста');
 	}
 	try {
-		const orderedMedia = [...media].sort(
-			(first, second) => first.messageId - second.messageId
-		);
+		const sorted = orderedMedia(media);
 		if (fromChatId && media.every((item) => item.messageId) &&
-			!media.some((item) => customEmojiEntities(item.caption_entities).length)) {
-			const messageIds = orderedMedia.map((item) => item.messageId);
+			!media.some((item) => item.edited || customEmojiEntities(item.caption_entities).length)) {
+			const messageIds = sorted.map((item) => item.messageId);
 			await bot.telegram.copyMessages(CHANNEL_ID, fromChatId, messageIds);
 			return;
 		}
-		const result = await bot.telegram.sendMediaGroup(CHANNEL_ID, orderedMedia.map((item) => ({
+		const result = await bot.telegram.sendMediaGroup(CHANNEL_ID, sorted.map((item) => ({
 			type: item.type,
 			media: item.media,
 			caption: item.caption,
@@ -91,8 +90,8 @@ async function sendMediaGroup(media, fromChatId) {
 			show_caption_above_media: item.show_caption_above_media,
 			has_spoiler: item.has_media_spoiler,
 		})));
-		for (let index = 0; index < orderedMedia.length; index++) {
-			await verifyCustomEmoji(orderedMedia[index].caption_entities, result?.[index]?.caption_entities);
+		for (let index = 0; index < sorted.length; index++) {
+			await verifyCustomEmoji(sorted[index].caption_entities, result?.[index]?.caption_entities);
 		}
 	} catch (error) {
 		throw new Error(

@@ -6,6 +6,8 @@ const { connect } = require('../db');
 const { SEND_COOLDOWN } = require('../config');
 const { processScheduledMessage } = require('../handlers/scheduleHandler');
 const { customEmojiEntities } = require('../utils/customEmoji');
+const { orderedMedia } = require('../utils/postMedia');
+const controlEvents = require('../server/controlEvents');
 
 class QueueManager {
 	constructor() {
@@ -90,6 +92,7 @@ class QueueManager {
 				mediaGroupId,
 			});
 			await task.save();
+			controlEvents.emit('changed');
 			console.log(
 				`[MEDIA GROUP] Медиагруппа ${mediaGroupId} сохранена в базу данных.`
 			);
@@ -158,12 +161,10 @@ class QueueManager {
 
 		try {
 			if (task.media.length > 1) {
-				const orderedMedia = [...task.media].sort(
-					(first, second) => first.messageId - second.messageId
-				);
-				await sendMediaGroup(orderedMedia, task.chatId);
+				const sorted = orderedMedia(task.media);
+				await sendMediaGroup(sorted, task.chatId);
 				await markTaskSent();
-				for (const mediaItem of orderedMedia) {
+				for (const mediaItem of sorted) {
 					try {
 						await bot.telegram.deleteMessage(task.chatId, mediaItem.messageId);
 					} catch (error) {
@@ -172,7 +173,7 @@ class QueueManager {
 				}
 			} else {
 				const item = task.media[0];
-				if (customEmojiEntities(item.entities).length || customEmojiEntities(item.caption_entities).length) {
+				if (item.edited || customEmojiEntities(item.entities).length || customEmojiEntities(item.caption_entities).length) {
 					await sendMessage(task.chatId, item.messageId, undefined, undefined, undefined, undefined, item);
 				} else {
 					await sendMessage(task.chatId, item.messageId);
@@ -189,6 +190,10 @@ class QueueManager {
 			}
 
 			await QueueTask.deleteOne({ _id: task._id, status: 'sent' });
+			for (const id of task.sourceMessageIds || []) {
+				if (!task.media.some((item) => item.messageId === id)) await bot.telegram.deleteMessage(task.chatId, id).catch(() => {});
+			}
+			controlEvents.emit('changed');
 			sendReply(
 				ADMIN_ID,
 				`✅ Сообщение переслано! В очереди ${await QueueTask.countDocuments({ status: { $ne: 'sent' } })}`
@@ -211,7 +216,9 @@ class QueueManager {
 	async addToQueue(task) {
 		try {
 			const newTask = new QueueTask(task);
-			return await newTask.save();
+			const saved = await newTask.save();
+			controlEvents.emit('changed');
+			return saved;
 		} catch (error) {
 			console.error('Ошибка добавления в очередь:', error);
 			throw error;

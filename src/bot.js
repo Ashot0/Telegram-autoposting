@@ -70,17 +70,17 @@ setupEditedMessageHandler(bot, queueManager);
 
 restoreScheduledMessages(bot);
 
-bot.telegram.sendMessage(ADMIN_ID, '🤖 Бота увімкнено!').catch((error) => {
-	console.error('[START] Не вдалося надіслати сповіщення:', error.code || 'UNKNOWN');
+bot.telegram.sendMessage(ADMIN_ID, '🤖 Бот запущен!').catch((error) => {
+	console.error('[START] Не удалось отправить уведомление:', error.code || 'UNKNOWN');
 });
 launchBot(bot, () => {
 	botReady = true;
 	sendPauseKeyboard(bot, ADMIN_ID).catch((error) => {
-		console.error('[START] Не вдалося надіслати клавіатуру:', error.code || 'UNKNOWN');
+		console.error('[START] Не удалось отправить клавиатуру:', error.code || 'UNKNOWN');
 	});
 }, () => {
 	botReady = false;
 }).catch((error) => {
-	console.error('[START] Не вдалося запустити бота:', error.code || 'UNKNOWN');
+	console.error('[START] Не удалось запустить бота:', error.code || 'UNKNOWN');
 	process.exit(1);
 });

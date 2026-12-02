@@ -73,9 +73,12 @@ ipcMain.handle('control:preview', async (_event, taskId, index, collection = 'qu
 		const response = await fetch(`${connection.baseUrl}/api/control/${collection}/${taskId}/media/${index}/preview${full ? '?full=1' : ''}`, {
 			headers: { Authorization: `Bearer ${connection.token}` },
 			redirect: 'error',
-			signal: AbortSignal.timeout(12000),
+			signal: AbortSignal.timeout(full ? 35000 : 12000),
 		});
-		if (!response.ok) return null;
+		if (!response.ok) {
+			if (full) { const data = await response.json().catch(() => ({})); throw new Error(data.error || `Не удалось открыть фото (HTTP ${response.status}).`); }
+			return null;
+		}
 		const type = response.headers.get('content-type')?.split(';')[0];
 		if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(type)) return null;
 		const limit = (full ? 20 : 3) * 1024 * 1024;
@@ -83,7 +86,41 @@ ipcMain.handle('control:preview', async (_event, taskId, index, collection = 'qu
 		const data = Buffer.from(await response.arrayBuffer());
 		if (data.length > limit) return null;
 		return `data:${type};base64,${data.toString('base64')}`;
-	} catch { return null; }
+	} catch (error) { if (full) throw error; return null; }
+});
+
+function validPost(collection, id) {
+	if (!['queue', 'scheduled'].includes(collection) || typeof id !== 'string' || !/^[a-f\d]{24}$/i.test(id)) throw new Error('Некорректный пост.');
+	if (!connection) throw new Error('Сначала подключитесь к серверу.');
+}
+
+ipcMain.handle('control:edit', (_event, collection, id, changes) => {
+	validPost(collection, id);
+	return request(connection.baseUrl, connection.token, 'PATCH', `/${collection}/${id}`, changes);
+});
+ipcMain.handle('control:delete', (_event, collection, id) => {
+	validPost(collection, id);
+	return request(connection.baseUrl, connection.token, 'DELETE', `/${collection}/${id}`);
+});
+ipcMain.handle('control:upload', async (event, remaining) => {
+	if (!connection || !Number.isSafeInteger(remaining) || remaining < 1 || remaining > 10) throw new Error('Добавление файлов недоступно.');
+	const active = connection;
+	const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), { properties: ['openFile', 'multiSelections'] });
+	if (canceled) return [];
+	if (filePaths.length > remaining) throw new Error('В одном посте может быть до 10 файлов.');
+	const uploaded = [];
+	for (const filePath of filePaths) {
+		if ((await fs.stat(filePath)).size > 20 * 1024 * 1024) throw new Error('Файл превышает 20 МБ.');
+		if (connection !== active) throw new Error('Подключение изменилось. Откройте редактор заново.');
+		const response = await fetch(`${active.baseUrl}/api/control/uploads?name=${encodeURIComponent(path.basename(filePath))}`, {
+			method: 'POST', headers: { Authorization: `Bearer ${active.token}`, 'Content-Type': 'application/octet-stream' },
+			body: await fs.readFile(filePath), redirect: 'error', signal: AbortSignal.timeout(60000),
+		});
+		const result = await response.json();
+		if (!response.ok) throw new Error(result.error || 'Не удалось добавить файл.');
+		uploaded.push(result);
+	}
+	return uploaded;
 });
 
 ipcMain.handle('control:video', async (_event, taskId, index, collection = 'queue') => {

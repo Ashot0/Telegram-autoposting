@@ -89,6 +89,25 @@ test('ordinary premium posts pass saved entities to the sender', async (t) => {
 	assert.equal(s.sent[0].args[6], item);
 });
 
+test('edited ordinary albums retain custom order and removed source messages are cleaned up', async (t) => {
+	const s = setup(t, { task: { _id: 'task', chatId: 7, sourceMessageIds: [10, 20, 30], media: [
+		{ type: 'photo', media: 'a', messageId: 20, position: 0, edited: true },
+		{ type: 'photo', media: 'b', messageId: 10, position: 1, edited: true },
+	] } });
+	assert.equal((await s.send()).status, 'sent');
+	assert.deepEqual(s.sent[0].args[0].map((item) => item.messageId), [20, 10]);
+	assert.deepEqual(s.sources, [[7, 20], [7, 10], [7, 30]]);
+});
+
+test('edited single captions and text are passed to the sender even without custom emoji', async (t) => {
+	for (const type of ['photo', 'text']) {
+		const item = { type, media: 'file', caption: 'new', text: 'new', messageId: 10, edited: true };
+		const s = setup(t, { task: { _id: 'task', chatId: 7, media: [item] } });
+		assert.equal((await s.send()).status, 'sent');
+		assert.equal(s.sent[0].args[6], item);
+	}
+});
+
 test('failed publication returns the task to pending and keeps source messages', async (t) => {
 	const s = setup(t, { task: { _id: 'task', chatId: 7, media: [{ messageId: 10 }] } });
 	const result = await s.send(undefined, async () => { throw new Error('Telegram offline'); });

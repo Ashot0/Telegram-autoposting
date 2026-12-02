@@ -3,7 +3,8 @@ import { AppState } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { apiRequest, ApiError, normalizeAddress, type BotStatus, type Credentials, type Database, type LogEntry, type Metrics, type QueueTask, type ScheduledTask } from './api';
+import { streamControl } from './events';
+import { apiRequest, ApiError, normalizeAddress, type BotStatus, type Credentials, type Database, type EditPost, type LogEntry, type Metrics, type QueueTask, type ScheduledTask } from './api';
 
 const STORAGE_KEY = 'autopost-control-session';
 type Data = { status: BotStatus | null; metrics: Metrics | null; database: Database | null; queue: QueueTask[]; scheduled: ScheduledTask[]; scheduledTotal: number; logs: LogEntry[] };
@@ -16,10 +17,11 @@ type ControlContextValue = Data & {
   error: string | null;
   connect: (address: string, token: string) => Promise<void>;
   disconnect: () => Promise<void>;
-  refresh: () => Promise<void>;
+  refresh: (manual?: boolean) => Promise<void>;
   pause: (paused: boolean) => Promise<void>;
   sendNext: () => Promise<string>;
-  deleteTask: (id: string) => Promise<void>;
+  deleteTask: (id: string, collection?: 'queue' | 'scheduled') => Promise<void>;
+  updatePost: (id: string, collection: 'queue' | 'scheduled', changes: EditPost) => Promise<void>;
   saveProfile: () => Promise<void>;
 };
 
@@ -31,16 +33,19 @@ export function ControlProvider({ children }: { children: ReactNode }) {
   const [restoring, setRestoring] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const refreshingRef = useRef(false);
+  const refreshAgain = useRef(false);
+  const refreshRef = useRef<((manual?: boolean) => Promise<void>) | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<Data>(initialData);
   const logCursor = useRef(0);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (manual = true): Promise<void> => {
     const active = sessionRef.current;
-    if (!active || refreshingRef.current) return;
+    if (!active) return;
+    if (refreshingRef.current) { refreshAgain.current = true; return; }
     refreshingRef.current = true;
-    setRefreshing(true);
+    if (manual) setRefreshing(true);
     try {
       const results = await Promise.allSettled([
         apiRequest<BotStatus>(active, 'GET', '/status'),
@@ -76,8 +81,13 @@ export function ControlProvider({ children }: { children: ReactNode }) {
         setError('Токен больше не подходит. Подключитесь заново.');
       } else setError(failure?.status === 'rejected' ? `Часть данных недоступна: ${failure.reason.message}` : null);
     } catch (caught) { setError((caught as Error).message); }
-    finally { refreshingRef.current = false; setRefreshing(false); }
+    finally {
+      refreshingRef.current = false; if (manual) setRefreshing(false);
+      if (refreshAgain.current) { refreshAgain.current = false; void refreshRef.current?.(false); }
+    }
   }, []);
+
+  useEffect(() => { refreshRef.current = refresh; return () => { refreshRef.current = null; }; }, [refresh]);
 
   useEffect(() => {
     let active = true;
@@ -98,10 +108,29 @@ export function ControlProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!session) return;
-    refresh();
-    const timer = setInterval(() => { if (AppState.currentState === 'active') refresh(); }, 5000);
-    const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') refresh(); });
-    return () => { clearInterval(timer); subscription.remove(); };
+    let controller: AbortController | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let debounce: ReturnType<typeof setTimeout> | undefined;
+    let active = true;
+    const stop = () => { controller?.abort(); clearTimeout(retry); clearTimeout(debounce); };
+    const start = () => {
+      stop();
+      if (!active || AppState.currentState !== 'active') return;
+      const stream = new AbortController();
+      controller = stream;
+      streamControl(session, (event, payload) => {
+        if (stream.signal.aborted || sessionRef.current !== session) return;
+        if (event === 'metrics') setData((previous) => ({ ...previous, metrics: payload as Metrics }));
+        else { clearTimeout(debounce); debounce = setTimeout(() => { void refresh(false); }, 100); }
+      }, stream.signal).catch(async () => {
+        if (!active || stream.signal.aborted) return;
+        await refresh(false);
+        if (active && !stream.signal.aborted) retry = setTimeout(start, 5000);
+      });
+    };
+    start();
+    const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') start(); else stop(); });
+    return () => { active = false; stop(); subscription.remove(); };
   }, [session, refresh]);
 
   const connect = async (address: string, token: string) => {
@@ -135,19 +164,24 @@ export function ControlProvider({ children }: { children: ReactNode }) {
   const pause = async (paused: boolean) => {
     const result = await apiRequest<{ paused: boolean }>(requireSession(), 'POST', '/pause', { paused });
     setData((previous) => ({ ...previous, status: previous.status ? { ...previous.status, paused: result.paused } : null }));
-    await refresh();
+    await refresh(false);
   };
 
   const sendNext = async () => {
     const result = await apiRequest<{ status: string }>(requireSession(), 'POST', '/send-next');
-    await refresh();
+    await refresh(false);
     return result.status;
   };
 
-  const deleteTask = async (id: string) => {
+  const deleteTask = async (id: string, collection: 'queue' | 'scheduled' = 'queue') => {
     if (!/^[a-f\d]{24}$/i.test(id)) throw new Error('Неверный ID записи.');
-    await apiRequest(requireSession(), 'DELETE', `/queue/${id}`);
-    await refresh();
+    await apiRequest(requireSession(), 'DELETE', `/${collection}/${id}`);
+    await refresh(false);
+  };
+
+  const updatePost = async (id: string, collection: 'queue' | 'scheduled', changes: EditPost) => {
+    await apiRequest(requireSession(), 'PATCH', `/${collection}/${id}`, changes);
+    await refresh(false);
   };
 
   const saveProfile = async () => {
@@ -159,7 +193,7 @@ export function ControlProvider({ children }: { children: ReactNode }) {
     await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: 'Сохранить CPU-профиль' });
   };
 
-  return <ControlContext.Provider value={{ ...data, session, restoring, refreshing, updatedAt, error, connect, disconnect, refresh, pause, sendNext, deleteTask, saveProfile }}>{children}</ControlContext.Provider>;
+  return <ControlContext.Provider value={{ ...data, session, restoring, refreshing, updatedAt, error, connect, disconnect, refresh, pause, sendNext, deleteTask, updatePost, saveProfile }}>{children}</ControlContext.Provider>;
 }
 
 export function useControl() {

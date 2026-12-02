@@ -22,6 +22,29 @@ test('ordinary albums copy source message IDs in ascending order without mutatin
 	assert.deepEqual(media.map((item) => item.messageId), [30, 10, 20]);
 });
 
+test('edited albums send saved captions in explicit order instead of copying original messages', async () => {
+	const s = setup();
+	await s.services.sendMediaGroup([
+		{ type: 'photo', media: 'a', messageId: 30, position: 0, caption: 'changed', edited: true },
+		{ type: 'photo', media: 'b', messageId: 10, position: 1, caption: '', edited: true },
+	], 7);
+	assert.equal(s.calls.some((call) => call.name === 'copyMessages'), false);
+	assert.deepEqual(s.calls[0].args[1].map((item) => item.media), ['a', 'b']);
+	assert.equal(s.calls[0].args[1][0].caption, 'changed');
+});
+
+test('edited single photos and text use saved content without copying the old source', async () => {
+	const s = setup();
+	const photos = [], texts = [];
+	s.telegram.sendPhoto = async (...args) => { photos.push(args); };
+	s.telegram.sendMessage = async (...args) => { texts.push(args); };
+	await s.services.sendMessage(7, 10, undefined, undefined, undefined, undefined, { type: 'photo', media: 'new-file', caption: 'new caption', edited: true });
+	await s.services.sendMessage(7, 10, undefined, undefined, undefined, undefined, { type: 'text', text: 'new text', edited: true });
+	assert.equal(photos[0][1], 'new-file');
+	assert.equal(photos[0][2].caption, 'new caption');
+	assert.equal(texts[0][1], 'new text');
+});
+
 test('ordinary premium captions rebuild albums with explicit custom emoji entities', async () => {
 	const s = setup();
 	const entities = [{ type: 'custom_emoji', offset: 0, length: 2, custom_emoji_id: '1234567890123456789' }];

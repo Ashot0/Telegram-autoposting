@@ -7,14 +7,14 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#0B1420",
+    "backgroundColor": "#101A16",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.autopost.control"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0B1420",
+        "backgroundColor": "#101A16",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

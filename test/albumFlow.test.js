@@ -22,6 +22,11 @@ test('dated album travels from incoming updates to one scheduled Telegram album,
 		constructor(data) { Object.assign(this, { _id: 1, status: 'pending' }, data); }
 		async save() { if (!records.includes(this)) records.push(this); }
 		static async deleteOne() {}
+		static async findOneAndUpdate(filter, update) {
+			const record = records.find((item) => item._id === filter._id && item.status === 'pending');
+			if (record) Object.assign(record, update.$set);
+			return record;
+		}
 	}
 	const scheduler = loadModule('src/utils/scheduler.js', {
 		'node-schedule': { scheduleJob: (date, callback) => { jobs.push({ date, callback }); return { name: 'album-job' }; } },

@@ -55,11 +55,13 @@ function panel() {
 	const context = vm.createContext({ document, URL, console, IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
 		setInterval() {}, setTimeout() {}, clearTimeout() {},
 		window: { botControl: {
+			deletePost: async (...args) => { calls.push(['delete', ...args]); },
 			restore: async () => null, call: async (action) => data[action],
 			image: async (...args) => { calls.push(['image', ...args]); return 'data:image/jpeg;base64,photo'; },
 			video: async (...args) => { calls.push(['video', ...args]); return 'data:video/mp4;base64,video'; },
 		} },
 	});
+	context.window.postEditor = { open: (...args) => calls.push(['edit', ...args]) };
 	vm.runInContext(fs.readFileSync(path.join(__dirname, '../desktop/renderer.js'), 'utf8'), context);
 	return { nodes, views, calls, run: (code) => vm.runInContext(code, context),
 		tiles: () => nodes.get('scheduled-queue-list').querySelector('.item-body').children.find((node) => node.className === 'queue-media-strip').children };
@@ -87,4 +89,16 @@ test('scheduled panel renders dates, complete post text and separate media links
 	p.nodes.get('scheduled-search').value = 'Несуществующий текст';
 	p.nodes.get('scheduled-search').events.input[0]();
 	assert.match(p.nodes.get('scheduled-queue-list').textContent, /Нет отложенных постов/);
+});
+
+test('scheduled desktop actions edit and delete the scheduled collection', async () => {
+	const p = panel(); await p.run('state.connected = true; refresh()');
+	const body = p.nodes.get('scheduled-queue-list').querySelector('.item-body');
+	const actions = body.children.find((node) => node.className === 'post-actions');
+	actions.children[0].events.click[0]();
+	assert.equal(p.calls[0][0], 'edit'); assert.equal(p.calls[0][2], 'scheduled');
+	const pending = actions.children[1].events.click[0]();
+	p.nodes.get('dialog-confirm').events.click[0]();
+	await pending;
+	assert.deepEqual(p.calls[1], ['delete', 'scheduled', 'scheduled-id']);
 });

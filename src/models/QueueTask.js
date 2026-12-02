@@ -27,6 +27,8 @@ const mediaSchema = new mongoose.Schema({
 	fileName: { type: String },
 	fileSize: { type: Number },
 	duration: { type: Number },
+	position: Number,
+	edited: Boolean,
 	messageId: { type: Number, required: true },
 	text: { type: String },
 	entities: { type: mongoose.Schema.Types.Mixed },
@@ -56,6 +58,8 @@ const queueTaskSchema = new mongoose.Schema(
 			index: true,
 		},
 		processingStartedAt: { type: Date },
+		editVersion: { type: Number, default: 0 },
+		sourceMessageIds: { type: [Number], default: undefined },
 	},
 	{ collection: MONGODB_COLLECTION }
 );

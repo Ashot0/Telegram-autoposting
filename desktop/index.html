@@ -7,40 +7,42 @@
 	<title>Autopost · Панель управления</title>
 	<link rel="stylesheet" href="styles.css">
 	<script defer src="renderer.js"></script>
+	<script defer src="postEditor.js"></script>
 </head>
 <body>
+<svg class="icon-definitions" aria-hidden="true"><defs><symbol id="icon-frog" viewBox="0 0 24 24"><path d="M3 13C3 8 21 8 21 13C21 21 3 21 3 13Z" fill="currentColor" stroke="none"/><circle cx="7" cy="8" r="4" fill="currentColor" stroke="none"/><circle cx="17" cy="8" r="4" fill="currentColor" stroke="none"/><ellipse cx="7" cy="8" rx="1.3" ry="1.8" fill="#26351E" stroke="none"/><ellipse cx="17" cy="8" rx="1.3" ry="1.8" fill="#26351E" stroke="none"/><path d="M8 14Q12 18 16 14" stroke="#26351E" fill="none"/></symbol><symbol id="icon-overview" viewBox="0 0 24 24"><path d="M19 4C9 3 4 7 5 14C6 20 14 21 18 13Q20 9 19 4Z"/><path d="M6 19 15 9"/></symbol><symbol id="icon-queue" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="5" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 16h8"/></symbol><symbol id="icon-scheduled" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l4 2"/></symbol><symbol id="icon-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></symbol><symbol id="icon-logs" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6Z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></symbol><symbol id="icon-performance" viewBox="0 0 24 24"><path d="M2 12h4l3-7 5 14 3-7h5"/></symbol><symbol id="icon-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></symbol><symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 8M20 4v6h-6"/></symbol></defs></svg>
 	<div class="app-shell">
 		<aside class="sidebar" aria-label="Навигация">
-			<div class="brand"><span class="brand-mark">A<span>•</span></span><div><strong>AUTOPOST</strong><small>CONTROL STUDIO</small></div></div>
+			<div class="brand"><span class="brand-mark"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-frog"></use></svg></span><div><strong>AUTOPOST</strong><small>CONTROL STUDIO</small></div></div>
 			<div class="nav-caption">РАБОЧЕЕ ПРОСТРАНСТВО</div>
 			<nav id="nav">
-				<button type="button" data-page="overview" class="nav-item active"><span class="nav-icon">◫</span>Обзор</button>
-				<button type="button" data-page="queue" class="nav-item"><span class="nav-icon">☰</span>Очередь <span id="nav-queue-count" class="nav-count">—</span></button>
-				<button type="button" data-page="scheduled" class="nav-item"><span class="nav-icon">◷</span>Отложенные <span id="nav-scheduled-count" class="nav-count">—</span></button>
-				<button type="button" data-page="database" class="nav-item"><span class="nav-icon">▤</span>База данных</button>
-				<button type="button" data-page="logs" class="nav-item"><span class="nav-icon">≡</span>Логи</button>
-				<button type="button" data-page="performance" class="nav-item"><span class="nav-icon">◷</span>Производительность</button>
+				<button type="button" data-page="overview" class="nav-item active"><span class="nav-icon"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-overview"></use></svg></span>Обзор</button>
+				<button type="button" data-page="queue" class="nav-item"><span class="nav-icon"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-queue"></use></svg></span>Очередь <span id="nav-queue-count" class="nav-count">—</span></button>
+				<button type="button" data-page="scheduled" class="nav-item"><span class="nav-icon"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-scheduled"></use></svg></span>Отложенные <span id="nav-scheduled-count" class="nav-count">—</span></button>
+				<button type="button" data-page="database" class="nav-item"><span class="nav-icon"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-database"></use></svg></span>База данных</button>
+				<button type="button" data-page="logs" class="nav-item"><span class="nav-icon"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-logs"></use></svg></span>Логи</button>
+				<button type="button" data-page="performance" class="nav-item"><span class="nav-icon"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-performance"></use></svg></span>Производительность</button>
 			</nav>
 			<div class="sidebar-bottom">
 				<div class="sidebar-server"><span id="sidebar-dot" class="signal"></span><div><strong id="sidebar-connection">Нет подключения</strong><small id="sidebar-address">Укажите сервер в настройках</small></div></div>
-				<button type="button" data-page="settings" class="nav-item settings-link"><span class="nav-icon">⚙</span>Подключение</button>
+				<button type="button" data-page="settings" class="nav-item settings-link"><span class="nav-icon"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-settings"></use></svg></span>Подключение</button>
 			</div>
 		</aside>
 
 		<div class="workspace">
-			<header class="topbar"><div class="breadcrumbs"><span>AUTOPOST</span><span>/</span><strong id="page-crumb">Обзор</strong></div><div class="top-actions"><span id="last-updated">Данные ещё не загружены</span><button id="refresh-button" type="button" class="icon-button" title="Обновить данные" aria-label="Обновить данные">↻</button><span id="connection-pill" class="connection-pill">Не подключено</span></div></header>
+			<header class="topbar"><div class="breadcrumbs"><span>AUTOPOST</span><span>/</span><strong id="page-crumb">Обзор</strong></div><div class="top-actions"><span id="last-updated">Данные ещё не загружены</span><button id="refresh-button" type="button" class="icon-button" title="Обновить данные" aria-label="Обновить данные"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-refresh"></use></svg></button><span id="connection-pill" class="connection-pill">Не подключено</span></div></header>
 			<main>
 				<div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
 
 				<section id="connect-gate" class="connect-gate" hidden>
-					<div class="gate-symbol">↗</div><div class="eyebrow">ВАШ БОТ ВСЕГДА ПОД РУКОЙ</div><h1>Подключите сервер</h1><p>Введите адрес вашего бота и токен управления. После подключения здесь появятся состояние публикаций, очередь, база данных и логи.</p>
+					<div class="gate-symbol"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-frog"></use></svg></div><div class="eyebrow">ВАШ БОТ ВСЕГДА ПОД РУКОЙ</div><h1>Подключите сервер</h1><p>Введите адрес вашего бота и токен управления. После подключения здесь появятся состояние публикаций, очередь, база данных и логи.</p>
 					<form id="connect-form" class="connect-form"><label for="address">Адрес сервера</label><input id="address" type="url" placeholder="https://bot.example.com" required autocomplete="url" spellcheck="false"><label for="token">Токен доступа</label><input id="token" type="password" placeholder="CONTROL_API_TOKEN" required autocomplete="off"><div class="form-footer"><span>Для удалённого доступа требуется HTTPS</span><button id="connect-button" type="submit" class="button primary">Подключиться <span>↗</span></button></div></form>
 				</section>
 
 				<div id="connected-content" hidden>
 					<section class="page active" data-view="overview">
 						<div class="page-heading"><div><div class="eyebrow">ЦЕНТР УПРАВЛЕНИЯ</div><h1>Обзор системы</h1><p>Состояние бота и публикаций в реальном времени.</p></div><span class="page-date" id="overview-date">—</span></div>
-						<div class="hero"><div class="hero-copy"><span class="hero-label"><span id="hero-dot" class="signal"></span> СОСТОЯНИЕ БОТА</span><h2 id="hero-title">Загружаем состояние…</h2><p id="hero-subtitle">Подключение к серверу</p><div class="hero-actions"><button id="pause-button" type="button" class="button primary">Пауза</button><button id="send-button" type="button" class="button light">Отправить следующий пост <span>↗</span></button></div></div><div class="hero-visual" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit-core">↗</div></div></div>
+						<div class="hero"><div class="hero-copy"><span class="hero-label"><span id="hero-dot" class="signal"></span> СОСТОЯНИЕ БОТА</span><h2 id="hero-title">Загружаем состояние…</h2><p id="hero-subtitle">Подключение к серверу</p><div class="hero-actions"><button id="pause-button" type="button" class="button primary">Пауза</button><button id="send-button" type="button" class="button light">Отправить следующий пост <span>↗</span></button></div></div><div class="hero-visual" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit-core"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-frog"></use></svg></div></div></div>
 						<div class="stat-grid"><article class="stat-card"><span>В ОЧЕРЕДИ</span><strong id="overview-queue">—</strong><small>постов ждут отправки</small></article><article class="stat-card"><span>СЛЕДУЮЩАЯ ОТПРАВКА</span><strong id="overview-next">—</strong><small>по расписанию бота</small></article><article class="stat-card"><span>БАЗА ДАННЫХ</span><strong id="overview-db">—</strong><small>подключение MongoDB</small></article><article class="stat-card"><span>ОТЛОЖЕНО</span><strong id="overview-scheduled">—</strong><small>запланированных сообщений</small></article></div>
 						<div class="two-column"><section class="panel"><div class="panel-head"><div><div class="eyebrow">ПУБЛИКАЦИИ</div><h2>Следующие в очереди</h2></div><button type="button" data-page="queue" class="text-link">Вся очередь →</button></div><div id="overview-queue-list" class="item-list"></div></section><section class="panel"><div class="panel-head"><div><div class="eyebrow">АКТИВНОСТЬ</div><h2>Последние события</h2></div><button type="button" data-page="logs" class="text-link">Все логи →</button></div><div id="overview-log-list" class="item-list"></div></section></div>
 					</section>
@@ -62,5 +64,12 @@
 	</div>
 	<div id="confirm-dialog" class="dialog-backdrop" hidden><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="dialog-icon">!</div><h2 id="dialog-title">Подтвердите действие</h2><p id="dialog-description"></p><div class="dialog-actions"><button id="dialog-cancel" type="button" class="button outline">Отмена</button><button id="dialog-confirm" type="button" class="button primary">Подтвердить</button></div></div></div>
 	<div id="video-dialog" class="dialog-backdrop" hidden><div class="dialog video-dialog" role="dialog" aria-modal="true" aria-labelledby="video-title"><div class="video-dialog-head"><h2 id="video-title">Медиа</h2><button id="video-close" type="button" class="icon-button" aria-label="Закрыть просмотр медиа">×</button></div><p id="video-message">Загружаем медиа…</p><img id="image-viewer" alt="Просмотр фото" hidden><video id="video-player" controls playsinline hidden></video></div></div>
+	<div id="post-editor" class="dialog-backdrop" hidden><form id="post-editor-form" class="dialog post-editor" role="dialog" aria-modal="true" aria-labelledby="post-editor-title">
+		<div class="video-dialog-head"><h2 id="post-editor-title">Редактирование поста</h2><button id="post-editor-close" type="button" class="icon-button" aria-label="Закрыть редактор">×</button></div>
+		<label id="post-editor-date-label" hidden>Время отправки в часовом поясе устройства<input id="post-editor-date" type="datetime-local"></label>
+		<div id="post-editor-items"></div><button id="post-editor-text" type="button" class="button outline" hidden>Добавить текст</button><button id="post-editor-add" type="button" class="button outline">Добавить файлы</button>
+		<p>До 10 файлов, до 20 МБ каждый. Файлы загружаются через бота в чат администратора.</p><p id="post-editor-error" class="editor-error" role="alert"></p>
+		<div class="dialog-actions"><button id="post-editor-save" type="submit" class="button primary">Сохранить изменения</button></div>
+	</form></div>
 </body>
 </html>
