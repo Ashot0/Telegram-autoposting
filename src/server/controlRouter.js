@@ -11,6 +11,7 @@ const { getLogs } = require('./logBuffer');
 const { scheduledMedia, describeMedia, orderedMedia } = require('../utils/postMedia');
 const controlEvents = require('./controlEvents');
 const createPostEditorRouter = require('./postEditorRouter');
+const imageContentType = require('../utils/imageContentType');
 
 function createControlRouter(token, controls) {
 	const router = express.Router();
@@ -189,9 +190,8 @@ function createControlRouter(token, controls) {
 			if (!upstream.ok || !upstream.body) return res.status(502).json({ error: 'Не удалось получить превью' });
 			const extension = new URL(fileUrl).pathname.match(/\.(jpe?g|png|webp|gif)$/i)?.[1]?.toLowerCase();
 			const types = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
-			const type = upstream.headers.get('content-type')?.split(';')[0].toLowerCase();
-			const contentType = types[extension] || (Object.values(types).includes(type) ? type : null);
-			if (!contentType) return res.status(415).json({ error: 'Формат превью не поддерживается' });
+			const type = upstream.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+			const declaredType = types[extension] || (Object.values(types).includes(type) ? type : null);
 			const limit = (fullPhoto ? 20 : 3) * 1024 * 1024;
 			if (Number(upstream.headers.get('content-length')) > limit) return res.status(413).json({ error: 'Превью слишком большое' });
 			const chunks = [];
@@ -201,8 +201,11 @@ function createControlRouter(token, controls) {
 				if (size > limit) return res.status(413).json({ error: 'Превью слишком большое' });
 				chunks.push(chunk);
 			}
+			const data = Buffer.concat(chunks);
+			const contentType = imageContentType(data) || declaredType;
+			if (!contentType) return res.status(415).json({ error: 'Формат превью не поддерживается' });
 			res.set({ 'Content-Type': contentType, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
-			res.send(Buffer.concat(chunks));
+			res.send(data);
 		} catch {
 			res.status(502).json({ error: 'Не удалось получить превью' });
 		}
