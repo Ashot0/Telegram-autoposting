@@ -1,14 +1,11 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Animated, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useAnimatedValue, type GestureResponderEvent } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useControl } from '../control';
 import { colors } from '../theme';
-import { Reveal, useReducedMotion } from './Motion';
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function formatDate(value?: string | null, short = false) {
   if (!value) return '—';
@@ -22,14 +19,11 @@ export function bytes(value?: number | null) { return typeof value === 'number' 
 export function Button({ title, onPress, variant = 'primary', icon, disabled = false, busy = false }: {
   title: string; onPress: (event: GestureResponderEvent) => void; variant?: 'primary' | 'secondary' | 'danger'; icon?: keyof typeof Ionicons.glyphMap; disabled?: boolean; busy?: boolean;
 }) {
-  const scale = useAnimatedValue(1);
-  const reduced = useReducedMotion();
-  const animate = (value: number) => { if (!reduced) Animated.spring(scale, { toValue: value, speed: 35, bounciness: 5, useNativeDriver: Platform.OS !== 'web' }).start(); };
-  return <AnimatedPressable accessibilityRole="button" accessibilityLabel={title} disabled={disabled || busy} onPress={onPress} onPressIn={() => animate(.97)} onPressOut={() => animate(1)}
-    style={[styles.button, variant === 'secondary' && styles.buttonSecondary, variant === 'danger' && styles.buttonDanger, (disabled || busy) && { opacity: .62 }, { transform: [{ scale }] }]}>
+  return <Pressable accessibilityRole="button" accessibilityLabel={title} disabled={disabled || busy} onPress={onPress}
+    style={[styles.button, variant === 'secondary' && styles.buttonSecondary, variant === 'danger' && styles.buttonDanger, (disabled || busy) && { opacity: .62 }]}>
     {busy ? <ActivityIndicator size="small" color={variant === 'primary' ? colors.accentDark : colors.text} /> : icon ? <Ionicons name={icon} size={18} color={variant === 'primary' ? colors.accentDark : colors.text} /> : null}
     <Text style={[styles.buttonText, variant !== 'primary' && { color: colors.text }]}>{title}</Text>
-  </AnimatedPressable>;
+  </Pressable>;
 }
 
 export function Screen({ title, eyebrow, subtitle, children, right }: { title: string; eyebrow: string; subtitle?: string; children: ReactNode; right?: ReactNode }) {
@@ -43,7 +37,7 @@ export function Screen({ title, eyebrow, subtitle, children, right }: { title: s
   </ScrollView></View>;
 }
 
-export function Panel({ children, style }: { children: ReactNode; style?: object }) { return <Reveal style={[styles.panel, style]}>{children}</Reveal>; }
+export function Panel({ children, style }: { children: ReactNode; style?: object }) { return <View style={[styles.panel, style]}>{children}</View>; }
 export function Eyebrow({ children }: { children: ReactNode }) { return <Text style={styles.eyebrow}>{children}</Text>; }
 export function SectionTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>{title}</Text>{action && onAction ? <Pressable onPress={onAction}><Text style={styles.link}>{action} →</Text></Pressable> : null}</View>;

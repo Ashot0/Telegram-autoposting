@@ -76,9 +76,11 @@ async function sendMediaGroup(media, fromChatId) {
 	}
 	try {
 		const sorted = orderedMedia(media);
+		const messageIds = sorted.map((item) => item.messageId);
+		const canCopyInOrder = messageIds.every((id, index) => Number.isSafeInteger(id) && id > 0 &&
+			(index === 0 || id > messageIds[index - 1]));
 		if (fromChatId && media.every((item) => item.messageId) &&
-			!media.some((item) => item.edited || customEmojiEntities(item.caption_entities).length)) {
-			const messageIds = sorted.map((item) => item.messageId);
+			canCopyInOrder && !media.some((item) => item.edited || customEmojiEntities(item.caption_entities).length)) {
 			await bot.telegram.copyMessages(CHANNEL_ID, fromChatId, messageIds);
 			return;
 		}

@@ -62,6 +62,7 @@ test('dated album travels from incoming updates to one scheduled Telegram album,
 		await new Promise((resolve) => setImmediate(resolve));
 	}
 	assert.equal(records.length, 1);
+	assert.deepEqual(records[0].messageData.media.map((item) => item.position), [0, 1, 2]);
 	assert.equal(jobs.length, 1);
 	assert.equal(manager.mediaGroups.size, 0);
 	await jobs[0].callback();

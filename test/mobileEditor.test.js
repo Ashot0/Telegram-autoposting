@@ -24,6 +24,7 @@ test('mobile editor preserves captions while reordering and submits a versioned 
 	const task = { id: 'a'.repeat(24), editVersion: 2, items: [{ type: 'photo', text: 'first' }, { type: 'video', text: 'second' }] };
 	const render = () => { cursor = 0; return PostEditor({ task, collection: 'queue', onClose: () => { closed = true; } }); };
 	let tree = render();
+	assert.equal(tree.props.animationType, 'none');
 	find(tree, (node) => node.type === 'TextInput').props.onChangeText('changed');
 	tree = render();
 	find(tree, (node) => node.type === 'Button' && node.props.title === 'Вниз').props.onPress();

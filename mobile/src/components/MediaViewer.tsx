@@ -26,7 +26,7 @@ export function MediaViewer({ uri, token, isVideo, title, onClose }: {
     }).finally(() => clearTimeout(timer));
     return () => { active = false; controller.abort(); clearTimeout(timer); dispose?.(); };
   }, [uri, token, isVideo]);
-  return <Modal visible animationType="fade" onRequestClose={onClose}>
+  return <Modal visible animationType="none" onRequestClose={onClose}>
     <View style={[styles.screen, { paddingTop: insets.top + 10, paddingBottom: insets.bottom }]}>
       <View style={styles.header}><Text style={styles.title} numberOfLines={1}>{title}</Text><Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Закрыть просмотр медиа" style={styles.close}><Text style={styles.closeText}>Закрыть</Text></Pressable></View>
       {error ? <Text style={styles.error}>{error}</Text> : source ? isVideo

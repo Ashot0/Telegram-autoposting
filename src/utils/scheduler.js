@@ -121,9 +121,9 @@ async function scheduleMessage(message, match, bot, media) {
 			isText,
 			showCaptionAboveMedia: message.show_caption_above_media,
 			hasMediaSpoiler: message.has_media_spoiler,
-			media: media?.map((item) => item.messageId === message.message_id
-				? { ...item, caption: processed.content, caption_entities: processed.entities }
-				: { ...item }).sort((first, second) => first.messageId - second.messageId),
+			media: media && orderedMedia(media).map((item, position) => item.messageId === message.message_id
+				? { ...item, position, caption: processed.content, caption_entities: processed.entities }
+				: { ...item, position }),
 		},
 	});
 

@@ -33,7 +33,7 @@ export function PostEditor({ task, collection, onClose }: { task: QueueTask | Sc
     } catch (caught) { setError((caught as Error).message); }
     finally { setBusy(false); }
   };
-  return <Modal visible animationType="slide" onRequestClose={() => { if (!busy) onClose(); }}><View style={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }]}>
+  return <Modal visible animationType="none" onRequestClose={() => { if (!busy) onClose(); }}><View style={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }]}>
     <View style={styles.header}><Text style={styles.title}>Редактирование поста</Text><Pressable disabled={busy} onPress={onClose} accessibilityRole="button" accessibilityLabel="Закрыть редактор"><Text style={styles.link}>Закрыть</Text></Pressable></View>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {collection === 'scheduled' ? <View><Text style={styles.label}>Время отправки в часовом поясе устройства</Text><TextInput value={date} onChangeText={setDate} editable={!busy} placeholder="ГГГГ-ММ-ДД ЧЧ:ММ" placeholderTextColor={colors.faint} accessibilityLabel="Время отправки" style={styles.input} /></View> : null}

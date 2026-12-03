@@ -7,7 +7,7 @@ import { colors } from '../theme';
 
 function Navigation() {
   const { restoring, session } = useControl();
-  return <View style={{ flex: 1 }}><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+  return <View style={{ flex: 1 }}><Stack screenOptions={{ headerShown: false, animation: 'none', contentStyle: { backgroundColor: colors.background } }}>
     <Stack.Protected guard={!session}><Stack.Screen name="connect" /></Stack.Protected>
     <Stack.Protected guard={!!session}><Stack.Screen name="(tabs)" /><Stack.Screen name="settings" options={{ presentation: 'modal' }} /></Stack.Protected>
   </Stack>{restoring ? <View style={styles.loading}><ActivityIndicator color={colors.accent} size="large" /></View> : null}</View>;

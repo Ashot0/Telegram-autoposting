@@ -4,7 +4,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from './Kit';
-import { Reveal } from './Motion';
 import { PondDecor, PondMark } from './PondMark';
 import { useControl } from '../control';
 import { colors } from '../theme';
@@ -32,12 +31,12 @@ export function ConnectScreen() {
       <View style={styles.heroIcon}><Ionicons name="paper-plane-outline" size={32} color={colors.accent} /></View>
       <Text style={styles.eyebrow}>ВАШ БОТ ВСЕГДА ПОД РУКОЙ</Text><Text style={styles.heading}>Управляйте публикациями откуда угодно.</Text><Text style={styles.heroCopy}>Очередь, база данных, логи и метрики сервера в одном месте.</Text>
     </LinearGradient>
-    <Reveal style={styles.form}><Text style={styles.formTitle}>Подключение к серверу</Text><Text style={styles.label}>АДРЕС СЕРВЕРА</Text><TextInput style={styles.input} value={address} onChangeText={setAddress} placeholder="https://bot.example.com" placeholderTextColor={colors.faint} autoCapitalize="none" autoCorrect={false} keyboardType="url" returnKeyType="next" accessibilityLabel="Адрес сервера" />
+    <View style={styles.form}><Text style={styles.formTitle}>Подключение к серверу</Text><Text style={styles.label}>АДРЕС СЕРВЕРА</Text><TextInput style={styles.input} value={address} onChangeText={setAddress} placeholder="https://bot.example.com" placeholderTextColor={colors.faint} autoCapitalize="none" autoCorrect={false} keyboardType="url" returnKeyType="next" accessibilityLabel="Адрес сервера" />
       <Text style={styles.label}>ТОКЕН ДОСТУПА</Text><TextInput style={styles.input} value={token} onChangeText={setToken} placeholder="CONTROL_API_TOKEN" placeholderTextColor={colors.faint} autoCapitalize="none" autoCorrect={false} secureTextEntry accessibilityLabel="Токен доступа" />
       {(formError || error) ? <View style={styles.error}><Ionicons name="alert-circle-outline" size={18} color={colors.danger} /><Text style={styles.errorText}>{formError || error}</Text></View> : null}
       <Button title={busy ? 'Подключение…' : 'Подключиться'} onPress={submit} disabled={!address.trim() || !token.trim()} busy={busy} icon="arrow-forward-outline" />
       <View style={styles.secure}><Ionicons name="lock-closed-outline" size={14} color={colors.muted} /><Text style={styles.secureText}>Токен сохраняется в защищённом хранилище устройства. Для удалённого доступа нужен HTTPS.</Text></View>
-    </Reveal>
+    </View>
   </ScrollView></KeyboardAvoidingView></SafeAreaView>;
 }
 

@@ -88,7 +88,7 @@ class QueueManager {
 			groupMedia.sort((first, second) => first.messageId - second.messageId);
 			const task = new QueueTask({
 				chatId: message.chat.id,
-				media: groupMedia,
+				media: groupMedia.map((item, position) => ({ ...item, position })),
 				mediaGroupId,
 			});
 			await task.save();

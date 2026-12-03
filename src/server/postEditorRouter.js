@@ -6,7 +6,7 @@ const QueueTask = require('../models/QueueTask');
 const ScheduledMessage = require('../models/ScheduledMessage');
 const { ADMIN_ID } = require('../config');
 const { getFileId, getMediaDetails } = require('../utils/getFileId');
-const { scheduledMedia, describeMedia } = require('../utils/postMedia');
+const { scheduledMedia, describeMedia, orderedMedia } = require('../utils/postMedia');
 const editPost = require('../utils/editPost');
 const { installScheduledJob, cancelScheduledJob } = require('../utils/scheduler');
 const events = require('./controlEvents');
@@ -65,7 +65,7 @@ module.exports = function createPostEditorRouter(controls) {
 		const filter = { _id: req.params.id, ...editable(scheduled) };
 		const record = await model.findOne(filter).lean();
 		if (!record) return res.status(409).json({ error: 'Пост уже отправляется или удалён.' });
-		const original = scheduled ? scheduledMedia(record) : record.media;
+		const original = scheduled ? scheduledMedia(record) : orderedMedia(record.media);
 		expireUploads();
 		const media = Object.hasOwn(input, 'items') ? editPost(original, input.items, uploads) : original;
 		let sendDate;

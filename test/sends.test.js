@@ -33,6 +33,16 @@ test('edited albums send saved captions in explicit order instead of copying ori
 	assert.equal(s.calls[0].args[1][0].caption, 'changed');
 });
 
+test('a custom album order is sent directly when copyMessages cannot preserve that order', async () => {
+	const s = setup();
+	await s.services.sendMediaGroup([
+		{ type: 'photo', media: 'first', messageId: 30, position: 0 },
+		{ type: 'photo', media: 'second', messageId: 10, position: 1 },
+	], 7);
+	assert.equal(s.calls[0].name, 'sendMediaGroup');
+	assert.deepEqual(s.calls[0].args[1].map((item) => item.media), ['first', 'second']);
+});
+
 test('edited single photos and text use saved content without copying the old source', async () => {
 	const s = setup();
 	const photos = [], texts = [];

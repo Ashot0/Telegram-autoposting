@@ -95,6 +95,15 @@ test('queue edits atomically change captions and order, preserve unchanged entit
 	assert.deepEqual(s.queue[0].sourceMessageIds.sort(), [10, 20]);
 });
 
+test('editor indices address the displayed Telegram order even when legacy storage is shuffled', async (t) => {
+	const s = setup(t);
+	s.queue[0].media.reverse();
+	assert.equal((await s.call(`/queue/${s.id}`, { editVersion: 0, items: [{ index: 0, text: 'first visible photo' }] })).status, 200);
+	assert.equal(s.queue[0].media[0].media, 'file-secret-a');
+	assert.equal(s.queue[0].media[0].caption, 'first visible photo');
+	assert.deepEqual(s.queue[0].sourceMessageIds.sort(), [10, 20]);
+});
+
 test('media uploads are authenticated and only opaque references can be added to a post', async (t) => {
 	const s = setup(t);
 	assert.equal((await s.call('/uploads?name=image.jpg', Buffer.from('image'), 'POST', 'wrong')).status, 401);

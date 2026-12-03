@@ -8,7 +8,7 @@ const ScheduledMessage = require('../models/ScheduledMessage');
 const { ADMIN_ID } = require('../config');
 const { getIsPaused, setPaused, sendPauseKeyboard } = require('../managers/pauseManager');
 const { getLogs } = require('./logBuffer');
-const { scheduledMedia, describeMedia } = require('../utils/postMedia');
+const { scheduledMedia, describeMedia, orderedMedia } = require('../utils/postMedia');
 const controlEvents = require('./controlEvents');
 const createPostEditorRouter = require('./postEditorRouter');
 
@@ -137,7 +137,7 @@ function createControlRouter(token, controls) {
 			createdAt: task.createdAt,
 			status: task.status || 'pending',
 			editVersion: task.editVersion || 0,
-			items: task.media.map((item) => ({
+			items: orderedMedia(task.media).map((item) => ({
 				type: item.type,
 				text: (item.text || item.caption || '').slice(0, 300),
 				fileName: item.fileName || null,
@@ -170,7 +170,7 @@ function createControlRouter(token, controls) {
 		const model = isScheduled ? ScheduledMessage : QueueTask;
 		const task = await model.findOne({ _id: req.params.id, status: { $ne: 'sent' } },
 			isScheduled ? 'messageData' : 'media').lean();
-		return task ? (isScheduled ? scheduledMedia(task) : task.media)?.[Number(req.params.index)] : null;
+		return task ? (isScheduled ? scheduledMedia(task) : orderedMedia(task.media))?.[Number(req.params.index)] : null;
 	}
 
 	router.get(['/queue/:id/media/:index/preview', '/scheduled/:id/media/:index/preview'], asyncRoute(async (req, res) => {

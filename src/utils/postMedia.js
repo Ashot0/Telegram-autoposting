@@ -2,7 +2,7 @@ const crypto = require('node:crypto');
 
 function scheduledMedia(task) {
 	const data = task.messageData || {};
-	if (Array.isArray(data.media) && data.media.length) return data.media;
+	if (Array.isArray(data.media) && data.media.length) return orderedMedia(data.media);
 	return [{ type: data.isText ? 'text' : data.type || 'media', media: data.fileId,
 		text: data.isText ? data.content || '' : undefined, caption: data.isText ? undefined : data.content || '',
 		entities: data.entities, caption_entities: data.entities || data.captionEntities,
@@ -23,7 +23,15 @@ function describeMedia(item) {
 }
 
 function orderedMedia(media) {
-	return [...media].sort((a, b) => (a.position ?? a.messageId ?? 0) - (b.position ?? b.messageId ?? 0));
+	const items = [...media];
+	const positions = items.map((item) => item.position);
+	const explicitOrder = positions.every((position) => Number.isSafeInteger(position) && position >= 0) &&
+		new Set(positions).size === items.length;
+	if (explicitOrder) return items.sort((a, b) => a.position - b.position);
+	if (items.every((item) => Number.isSafeInteger(item.messageId) && item.messageId > 0)) {
+		return items.sort((a, b) => a.messageId - b.messageId);
+	}
+	return items;
 }
 
 module.exports = { scheduledMedia, describeMedia, orderedMedia };

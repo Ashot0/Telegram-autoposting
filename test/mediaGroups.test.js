@@ -50,6 +50,7 @@ test('out-of-order album updates become one ordered ordinary queue entry', async
 	await first;
 	assert.equal(s.saved.length, 1);
 	assert.deepEqual(s.saved[0].media.map((item) => item.messageId), [10, 20, 30]);
+	assert.deepEqual(s.saved[0].media.map((item) => item.position), [0, 1, 2]);
 	assert.equal(s.saved[0].media[0].thumbnail, 'small-10');
 	assert.equal(s.replies[0][1], '✅ Медиафайлы добавлены в очередь. В очереди: 5.');
 	assert.equal(s.manager.mediaGroups.size, 0);
